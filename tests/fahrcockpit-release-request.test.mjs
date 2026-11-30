@@ -598,7 +598,7 @@ test('v41 compact Saphe BLE GATT release requires pinned source and identity',()
 
 
 test('v42 stability beta requires exact tested source and Google-only identity',()=>{
-  const pinned='328a52002a13054964d1d21197d63840b87d7272';
+  const pinned='2c0204111cb8f43497cf3715ba51515b99ec1bc0';
   const candidate={schema:2,intent:'fahrcockpit-signed-beta',request_id:'2026-11-30-fahrcockpit-v42-driving-stability',source_sha:pinned,expected_version_code:42,variant:'google-sdk-only'};
   assert.equal(GOOGLE_V42_APPROVED_SHA,pinned);
   assert.equal(GOOGLE_V42_SOURCE_REF,'refs/heads/fix/fahrcockpit-v42-driving-stability');

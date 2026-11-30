@@ -84,7 +84,7 @@ export const GOOGLE_V41_SOURCE_REF =
 export const GOOGLE_V41_APPROVED_SHA = 'bccd53c221085e0ea9397761499271975dcc2fe2';
 // v42: exact tested stability candidate; this draft must not be merged before release approval.
 export const GOOGLE_V42_SOURCE_REF = 'refs/heads/fix/fahrcockpit-v42-driving-stability';
-export const GOOGLE_V42_APPROVED_SHA = '328a52002a13054964d1d21197d63840b87d7272';
+export const GOOGLE_V42_APPROVED_SHA = '2c0204111cb8f43497cf3715ba51515b99ec1bc0';
 
 export function validateRequest(r) {
   if (!r || Array.isArray(r) || typeof r !== 'object') throw Error('Not an object');
