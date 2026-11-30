@@ -85,6 +85,9 @@ export const GOOGLE_V41_APPROVED_SHA = 'bccd53c221085e0ea9397761499271975dcc2fe2
 // v42: exact tested stability candidate; this draft must not be merged before release approval.
 export const GOOGLE_V42_SOURCE_REF = 'refs/heads/fix/fahrcockpit-v42-driving-stability';
 export const GOOGLE_V42_APPROVED_SHA = '2c0204111cb8f43497cf3715ba51515b99ec1bc0';
+// v43 exact tested layout candidate; merge only after explicit release approval.
+export const GOOGLE_V43_SOURCE_REF = 'refs/heads/feature/fahrcockpit-v43-collapsible-cockpit';
+export const GOOGLE_V43_APPROVED_SHA = 'faa731fd73a91fed89c3329da93dbd74259d08c9';
 
 export function validateRequest(r) {
   if (!r || Array.isArray(r) || typeof r !== 'object') throw Error('Not an object');
@@ -111,7 +114,7 @@ export function validateRequest(r) {
     return { sha:r.source_sha, code:r.expected_version_code };
   }
   if (r.variant !== 'google-sdk-only' ||
-      r.expected_version_code < 21 || r.expected_version_code > 42)
+      r.expected_version_code < 21 || r.expected_version_code > 43)
     throw Error('Google-only release must explicitly exclude OSM and preview; v23+ requires new review');
   if (r.expected_version_code === 22 &&
       r.request_id !== '2026-11-13-fahrcockpit-v22-google-only')
@@ -192,6 +195,10 @@ export function validateRequest(r) {
       (r.request_id !== '2026-11-30-fahrcockpit-v42-driving-stability' ||
        r.source_sha !== GOOGLE_V42_APPROVED_SHA))
     throw Error('Unapproved v42 release identity or source SHA');
+  if (r.expected_version_code === 43 &&
+      (r.request_id !== '2026-11-30-fahrcockpit-v43-compact-layout' ||
+       r.source_sha !== GOOGLE_V43_APPROVED_SHA))
+    throw Error('Unapproved v43 release identity or source SHA');
   return { sha:r.source_sha, code:r.expected_version_code,
     variant:r.variant };
 }
@@ -227,6 +234,7 @@ export function sourceRefFor(variant, code = 21) {
   if (code === 40) return GOOGLE_V40_SOURCE_REF;
   if (code === 41) return GOOGLE_V41_SOURCE_REF;
   if (code === 42) return GOOGLE_V42_SOURCE_REF;
+  if (code === 43) return GOOGLE_V43_SOURCE_REF;
   throw Error('Unapproved Google-only release version');
 }
 export function validateSource(sha, remote, variant = 'legacy', code = 21) {
