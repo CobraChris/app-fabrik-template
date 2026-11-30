@@ -585,6 +585,7 @@ public final class IntegratedNavigationActivity extends Activity {
         routePanel.addView(stopButton);
         stopButton.setEnabled(engine != null && engine.configured());
         stopButton.setOnClickListener(v -> {
+            cancelPendingRouteResolution();
             if (engine == null) return;
             engine.stopGuidanceAndClearRoute();
             showStatus("Navigation beendet · Route gelöscht.");
@@ -1353,6 +1354,7 @@ public final class IntegratedNavigationActivity extends Activity {
     }
 
     private void acceptFuelStation(double lat, double lng, String displayName) {
+        cancelPendingRouteResolution();
         String coords = FuelRules.stationCoordinates(lat, lng);
         if (coords == null) {
             showStatus("Tankstelle hat ungültige Zielkoordinaten.");
@@ -1871,7 +1873,10 @@ public final class IntegratedNavigationActivity extends Activity {
         // complete GATT sample is required before displaying red.
         SapheIndicatorRules.Evidence evidence = sapheBluetoothEvidenceGate.current();
         long wallNow = System.currentTimeMillis();
-        long observedAt = latestSapheNotification(wallNow);
+        // A genuine observation already collected with consent remains evidence
+        // for its 15-minute window even when the 10-minute recording ends.
+        long observedAt = Math.max(latestSapheNotification(wallNow),
+            SapheDiagnosticSession.lastSapheAt(this));
         SapheIndicatorRules.State next =
             SapheIndicatorRules.state(installed, access, optedIn, evidence, observedAt, wallNow);
         if (lastSapheIndicatorState != next) {
