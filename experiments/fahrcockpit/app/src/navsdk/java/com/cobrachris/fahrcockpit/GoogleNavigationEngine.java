@@ -119,6 +119,7 @@ public final class GoogleNavigationEngine implements NavigationEngine {
                 if (startedRoute) notifyRemainingProgress();
                 applyAudioPreference();
                 map.getMapAsync(googleMap -> {
+                    if (closed || map == null || host.isFinishing() || host.isDestroyed()) return;
                     if (host.checkSelfPermission(
                             android.Manifest.permission.ACCESS_FINE_LOCATION)
                             != android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -131,6 +132,8 @@ public final class GoogleNavigationEngine implements NavigationEngine {
                             com.google.android.gms.maps.GoogleMap.CameraPerspective.TILTED);
                     } catch (SecurityException permissionRevoked) {
                         status.onStatus("Standortberechtigung wurde entzogen.");
+                    } catch (RuntimeException unavailable) {
+                        android.util.Log.w("FahrCockpit", "Google camera unavailable");
                     }
                 });
                 // SDK can resume an already selected route after Activity restore.
@@ -325,22 +328,43 @@ public final class GoogleNavigationEngine implements NavigationEngine {
     }
     @Override public void onPause() {if (map != null) map.onPause();}
     @Override public void onStop() {if (map != null) map.onStop();}
+    private void cleanupSdk(String operation, Runnable action) {
+        try { action.run(); }
+        catch (RuntimeException unavailable) {
+            // Fixed operation names only; never log SDK exception messages.
+            android.util.Log.w("FahrCockpit", "SDK cleanup failed: " + operation);
+        }
+    }
+
     @Override public void onDestroy(boolean activityFinishing) {
-        if (navigator != null && progressListener != null) {
-            navigator.removeRemainingTimeOrDistanceChangedListener(progressListener);
-            progressListener = null;
-        }
-        if (navigator != null && arrivalListener != null) {
-            navigator.removeArrivalListener(arrivalListener);
-            arrivalListener = null;
-        }
+        if (closed) return;
+        // Invalidate callbacks BEFORE any operation that might fail or reenter.
         closed = true;
         ++fuelMarkerGeneration;
-        if (priceMarkers != null) priceMarkers.clear();
+        ++routeGeneration;
+        calculating = false;
+        startedRoute = false;
+        if (navigator != null && progressListener != null) {
+            cleanupSdk("progress listener",
+                () -> navigator.removeRemainingTimeOrDistanceChangedListener(progressListener));
+        }
+        progressListener = null;
+        if (navigator != null && arrivalListener != null) {
+            cleanupSdk("arrival listener",
+                () -> navigator.removeArrivalListener(arrivalListener));
+        }
+        arrivalListener = null;
+        if (priceMarkers != null) cleanupSdk("fuel markers", priceMarkers::clear);
         priceMarkers = null;
-        if (activityFinishing) stopGuidanceAndClearRoute();
-        if (map != null) map.onDestroy();
+        // Rotation/recreation must not stop the singleton's existing guidance.
+        // On explicit finish, attempt both operations even if either fails.
+        if (activityFinishing && navigator != null) {
+            cleanupSdk("stop guidance", navigator::stopGuidance);
+            cleanupSdk("clear destinations", navigator::clearDestinations);
+        }
+        if (map != null) cleanupSdk("navigation view", map::onDestroy);
         map = null;
+        navigator = null;
     }
     @Override public void onSaveInstanceState(Bundle out) {
         if (map != null) map.onSaveInstanceState(out);
