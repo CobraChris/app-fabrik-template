@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {validateRequest,validateEvent,validatePush,validateSource,sourceRefFor,SOURCE_REF,GOOGLE_SOURCE_REF,GOOGLE_V22_SOURCE_REF,GOOGLE_V23_SOURCE_REF,GOOGLE_V23_APPROVED_SHA,GOOGLE_V24_SOURCE_REF,GOOGLE_V24_APPROVED_SHA,GOOGLE_V25_SOURCE_REF,GOOGLE_V25_APPROVED_SHA,GOOGLE_V26_SOURCE_REF,GOOGLE_V26_APPROVED_SHA,GOOGLE_V27_SOURCE_REF,GOOGLE_V27_APPROVED_SHA,GOOGLE_V28_SOURCE_REF,GOOGLE_V28_APPROVED_SHA,GOOGLE_V29_SOURCE_REF,GOOGLE_V29_APPROVED_SHA,GOOGLE_V31_SOURCE_REF,GOOGLE_V31_APPROVED_SHA,GOOGLE_V32_SOURCE_REF,GOOGLE_V32_APPROVED_SHA,GOOGLE_V33_SOURCE_REF,GOOGLE_V33_APPROVED_SHA,GOOGLE_V34_SOURCE_REF,GOOGLE_V34_APPROVED_SHA,GOOGLE_V35_SOURCE_REF,GOOGLE_V35_APPROVED_SHA,GOOGLE_V36_SOURCE_REF,GOOGLE_V36_APPROVED_SHA,GOOGLE_V37_SOURCE_REF,GOOGLE_V37_APPROVED_SHA,GOOGLE_V38_SOURCE_REF,GOOGLE_V38_APPROVED_SHA,GOOGLE_V40_SOURCE_REF,GOOGLE_V40_APPROVED_SHA,GOOGLE_V41_SOURCE_REF,GOOGLE_V41_APPROVED_SHA,GOOGLE_V42_SOURCE_REF,GOOGLE_V42_APPROVED_SHA,GOOGLE_V43_SOURCE_REF,GOOGLE_V43_APPROVED_SHA}
+import {validateRequest,validateEvent,validatePush,validateSource,sourceRefFor,SOURCE_REF,GOOGLE_SOURCE_REF,GOOGLE_V22_SOURCE_REF,GOOGLE_V23_SOURCE_REF,GOOGLE_V23_APPROVED_SHA,GOOGLE_V24_SOURCE_REF,GOOGLE_V24_APPROVED_SHA,GOOGLE_V25_SOURCE_REF,GOOGLE_V25_APPROVED_SHA,GOOGLE_V26_SOURCE_REF,GOOGLE_V26_APPROVED_SHA,GOOGLE_V27_SOURCE_REF,GOOGLE_V27_APPROVED_SHA,GOOGLE_V28_SOURCE_REF,GOOGLE_V28_APPROVED_SHA,GOOGLE_V29_SOURCE_REF,GOOGLE_V29_APPROVED_SHA,GOOGLE_V31_SOURCE_REF,GOOGLE_V31_APPROVED_SHA,GOOGLE_V32_SOURCE_REF,GOOGLE_V32_APPROVED_SHA,GOOGLE_V33_SOURCE_REF,GOOGLE_V33_APPROVED_SHA,GOOGLE_V34_SOURCE_REF,GOOGLE_V34_APPROVED_SHA,GOOGLE_V35_SOURCE_REF,GOOGLE_V35_APPROVED_SHA,GOOGLE_V36_SOURCE_REF,GOOGLE_V36_APPROVED_SHA,GOOGLE_V37_SOURCE_REF,GOOGLE_V37_APPROVED_SHA,GOOGLE_V38_SOURCE_REF,GOOGLE_V38_APPROVED_SHA,GOOGLE_V40_SOURCE_REF,GOOGLE_V40_APPROVED_SHA,GOOGLE_V41_SOURCE_REF,GOOGLE_V41_APPROVED_SHA,GOOGLE_V42_SOURCE_REF,GOOGLE_V42_APPROVED_SHA,GOOGLE_V43_SOURCE_REF,GOOGLE_V43_APPROVED_SHA,GOOGLE_V44_SOURCE_REF,GOOGLE_V44_APPROVED_SHA}
   from '../scripts/fahrcockpit-release-request.mjs';
 const sha='e6da2f64b027848d001b0f8f6158c5d5768171b0';
 const request={schema:1,intent:'fahrcockpit-signed-beta',request_id:'2026-11-07-signed-fahr',
@@ -623,5 +623,20 @@ test('v43 compact cockpit release is exact-source and Google-only',()=>{
   assert.throws(()=>validateSource(pinned,'0'.repeat(40)+'\t'+GOOGLE_V43_SOURCE_REF+'\n','google-sdk-only',43));
   assert.throws(()=>validateSource(pinned,pinned+'\trefs/heads/main\n','google-sdk-only',43));
   for(const change of [{source_sha:'0'.repeat(40)},{request_id:'2026-11-30-fahrcockpit-v43-unreviewed'},{expected_version_code:44},{expected_version_code:42},{variant:'legacy'},{variant:'google-places-activated'},{variant:'google-osm-integrated'},{schema:1},{extra:true}])
+    assert.throws(()=>validateRequest({...candidate,...change}));
+});
+
+
+test('v44 lifecycle beta is restricted to exact candidate and Google-only variant',()=>{
+  const pinned='53dc464f2e5ca08e8977c00dc016b6080333a8a9';
+  const candidate={schema:2,intent:'fahrcockpit-signed-beta',request_id:'2026-11-30-fahrcockpit-v44-sdk-lifecycle',source_sha:pinned,expected_version_code:44,variant:'google-sdk-only'};
+  assert.equal(GOOGLE_V44_APPROVED_SHA,pinned);
+  assert.equal(GOOGLE_V44_SOURCE_REF,'refs/heads/fix/fahrcockpit-v44-sdk-lifecycle');
+  assert.deepEqual(validateRequest(candidate),{sha:pinned,code:44,variant:'google-sdk-only'});
+  assert.equal(sourceRefFor('google-sdk-only',44),GOOGLE_V44_SOURCE_REF);
+  assert.doesNotThrow(()=>validateSource(pinned,pinned+'\t'+GOOGLE_V44_SOURCE_REF+'\n','google-sdk-only',44));
+  assert.throws(()=>validateSource(pinned,'0'.repeat(40)+'\t'+GOOGLE_V44_SOURCE_REF+'\n','google-sdk-only',44));
+  assert.throws(()=>validateSource(pinned,pinned+'\trefs/heads/main\n','google-sdk-only',44));
+  for(const change of [{source_sha:'0'.repeat(40)},{request_id:'2026-11-30-fahrcockpit-v44-unreviewed'},{expected_version_code:45},{expected_version_code:43},{variant:'legacy'},{variant:'google-places-activated'},{variant:'google-osm-integrated'},{schema:1},{extra:true}])
     assert.throws(()=>validateRequest({...candidate,...change}));
 });
