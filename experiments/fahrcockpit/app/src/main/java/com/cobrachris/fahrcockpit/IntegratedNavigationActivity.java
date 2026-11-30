@@ -96,6 +96,13 @@ public final class IntegratedNavigationActivity extends Activity {
     private TextView currentSpeedView;
     private TextView compactEtaView;
     private boolean landscapeCockpit;
+    private boolean cockpitCollapsed;
+    private Button paneArrow;
+    private Button compactSpotify;
+    private LinearLayout paneTools, paneContainer;
+    private TextView paneTitle;
+    private android.widget.HorizontalScrollView expandedHeader;
+    private ScrollView compactHeader;
     private boolean navigationGuidanceActive;
     private boolean cockpitResumed;
     private final ParkingTripTracker parkingTrip = new ParkingTripTracker();
@@ -202,6 +209,7 @@ public final class IntegratedNavigationActivity extends Activity {
         // Keep the GPS speed visible above the scrollable cockpit controls.
         // The 70/30 pane weights and native Google map controls stay intact.
         LinearLayout cockpitPane = new LinearLayout(this);
+        paneContainer = cockpitPane;
         cockpitPane.setOrientation(LinearLayout.VERTICAL);
         cockpitPane.setBackgroundColor(Ui.PANEL);
         currentSpeedView = Ui.text(this, "GPS — km/h",
@@ -359,6 +367,8 @@ public final class IntegratedNavigationActivity extends Activity {
         // Spotify and destinations. This row stays in the cockpit pane,
         // never on top of Google's turn banner, speedometer or ETA.
         LinearLayout tools = Ui.row(this);
+        paneTools = tools;
+        paneTitle = cockpitTitle;
         tools.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
         tools.addView(cockpitTitle, new LinearLayout.LayoutParams(0, -2, 1f));
         tools.addView(voiceButton, new LinearLayout.LayoutParams(
@@ -390,8 +400,32 @@ public final class IntegratedNavigationActivity extends Activity {
             new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44));
         optionsParams.leftMargin = Ui.dp(this, 5);
         tools.addView(optionsButton, optionsParams);
-        cockpitPane.addView(tools, 1,
-            new LinearLayout.LayoutParams(-1, Ui.dp(this, 48)));
+        if (landscape && BuildConfig.GOOGLE_ONLY) {
+            paneArrow = cockpitButton("‹", false);
+            paneArrow.setTextSize(25);
+            paneArrow.setPadding(0, 0, 0, 0);
+            tools.addView(paneArrow, 0, new LinearLayout.LayoutParams(
+                Ui.dp(this, 44), Ui.dp(this, 44)));
+            paneArrow.setOnClickListener(v -> changeCockpitMode(!cockpitCollapsed));
+            // Horizontal overflow is scrollable on unusually narrow windows.
+            expandedHeader = new android.widget.HorizontalScrollView(this);
+            expandedHeader.setFillViewport(true);
+            expandedHeader.setHorizontalScrollBarEnabled(false);
+            expandedHeader.addView(tools, new FrameLayout.LayoutParams(-2, -1));
+            cockpitPane.addView(expandedHeader, 1,
+                new LinearLayout.LayoutParams(-1, Ui.dp(this, 48)));
+            compactHeader = new ScrollView(this);
+            compactHeader.setFillViewport(false);
+            compactHeader.setVisibility(View.GONE);
+            cockpitPane.addView(compactHeader, new LinearLayout.LayoutParams(-1, 0, 1f));
+            compactSpotify = cockpitButton("♫", false);
+            compactSpotify.setTextSize(20);
+            compactSpotify.setContentDescription("Spotify-Bedienfeld einblenden");
+            compactSpotify.setOnClickListener(v -> changeCockpitMode(false));
+        } else {
+            cockpitPane.addView(tools, 1,
+                new LinearLayout.LayoutParams(-1, Ui.dp(this, 48)));
+        }
         // Persistent compact ETA lives only in the existing Spotify-side
         // panel. It never overlays the route and adds no map width/height.
         compactEtaView = Ui.text(this, "", 12, Ui.FG, true);
@@ -443,6 +477,7 @@ public final class IntegratedNavigationActivity extends Activity {
                             root.addView(mapPane, mapParams);
                             root.addView(cockpitPane, controlParams);
                         }
+                        updatePaneArrow();
                         return true;
                     case MENU_STABILITY:
                         CrashDiagnostics.show(this);
@@ -772,6 +807,8 @@ public final class IntegratedNavigationActivity extends Activity {
         displayRoot.addView(root, new FrameLayout.LayoutParams(-1, -1));
         displayRoot.addView(sapheBanner, new FrameLayout.LayoutParams(-1, -1));
         setContentView(displayRoot);
+        if (paneArrow != null)
+            applyCockpitMode(CockpitPanePreferences.collapsed(this));
         // Keep interactive content away from Android's navigation/status bars
         // and the IME. While typing a destination, temporarily hide the map;
         // it returns to the fixed 70/30 layout as soon as the keyboard closes.
@@ -805,6 +842,91 @@ public final class IntegratedNavigationActivity extends Activity {
             return;
         }
         if (engine != null && engine.configured()) askLocationThenInitialize();
+    }
+
+    private void updatePaneArrow() {
+        if (paneArrow == null) return;
+        paneArrow.setText(CockpitCollapseRules.arrow(
+            CockpitPanePreferences.spotifyLeft(this), cockpitCollapsed));
+        paneArrow.setContentDescription(cockpitCollapsed
+            ? "Bedienfeld ausklappen" : "Bedienfeld einklappen");
+        paneArrow.setTooltipText(cockpitCollapsed
+            ? "Bedienfeld ausklappen" : "Bedienfeld einklappen");
+    }
+
+    private void changeCockpitMode(boolean collapsed) {
+        if (paneArrow == null || cockpitCollapsed == collapsed) return;
+        if (!CockpitPanePreferences.saveCollapsed(this, collapsed)) {
+            showStatus("Ansicht konnte nicht gespeichert werden.");
+            return;
+        }
+        applyCockpitMode(collapsed);
+    }
+
+    private void applyCockpitMode(boolean collapsed) {
+        if (paneArrow == null) return;
+        cockpitCollapsed = collapsed;
+        // Only move the SAME cockpit controls. Never detach the NavigationView,
+        // reinitialize the engine, send route requests or alter playback.
+        android.view.ViewGroup parent = (android.view.ViewGroup) paneTools.getParent();
+        if (parent != null) parent.removeView(paneTools);
+        LinearLayout.LayoutParams paneParams =
+            (LinearLayout.LayoutParams) paneContainer.getLayoutParams();
+        paneParams.width = collapsed ? Ui.dp(this, CockpitCollapseRules.RAIL_DP) : 0;
+        paneParams.weight = collapsed ? 0f : IntegratedNavigationRules.CONTROLS_WEIGHT;
+        paneContainer.setLayoutParams(paneParams);
+        paneTools.setOrientation(collapsed ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        paneTools.setGravity(collapsed ? Gravity.TOP | Gravity.CENTER_HORIZONTAL : Gravity.CENTER_VERTICAL);
+        paneTools.setPadding(collapsed ? 0 : Ui.dp(this, 4), 0,
+            collapsed ? 0 : Ui.dp(this, 4), 0);
+        paneTitle.setVisibility(collapsed ? View.GONE : View.VISIBLE);
+        if (collapsed) {
+            if (destination != null && destination.hasFocus()) {
+                InputMethodManager keyboard = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                if (keyboard != null) keyboard.hideSoftInputFromWindow(destination.getWindowToken(), 0);
+                destination.clearFocus();
+            }
+            if (compactSpotify.getParent() == null)
+                paneTools.addView(compactSpotify);
+            for (int i = 0; i < paneTools.getChildCount(); i++) {
+                View child = paneTools.getChildAt(i);
+                if (child == paneTitle) continue;
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    Ui.dp(this, 44), Ui.dp(this, 44));
+                params.bottomMargin = Ui.dp(this, 3);
+                child.setLayoutParams(params);
+            }
+            controlsScroll.setVisibility(View.GONE);
+            expandedHeader.setVisibility(View.GONE);
+            compactHeader.setVisibility(View.VISIBLE);
+            compactHeader.addView(paneTools, new FrameLayout.LayoutParams(-1, -2));
+            currentSpeedView.setTextSize(12);
+            currentSpeedView.setPadding(Ui.dp(this, 2), Ui.dp(this, 4), Ui.dp(this, 2), Ui.dp(this, 4));
+            currentSpeedView.setGravity(Gravity.CENTER);
+            // The local ETA must not suppress the native Google arrival card
+            // when the expanded cockpit is hidden.
+            hideCompactEta();
+        } else {
+            if (compactSpotify.getParent() == paneTools) paneTools.removeView(compactSpotify);
+            for (int i = 0; i < paneTools.getChildCount(); i++) {
+                View child = paneTools.getChildAt(i);
+                child.setLayoutParams(child == paneTitle
+                    ? new LinearLayout.LayoutParams(0, -2, 1f)
+                    : new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
+            }
+            compactHeader.setVisibility(View.GONE);
+            expandedHeader.setVisibility(View.VISIBLE);
+            expandedHeader.addView(paneTools, new FrameLayout.LayoutParams(-2, -1));
+            expandedHeader.scrollTo(0, 0);
+            controlsScroll.setVisibility(View.VISIBLE);
+            currentSpeedView.setTextSize(20);
+            currentSpeedView.setPadding(Ui.dp(this, 12), Ui.dp(this, 7), Ui.dp(this, 12), Ui.dp(this, 7));
+            currentSpeedView.setGravity(Gravity.CENTER_VERTICAL);
+            // Next valid route progress restores compact ETA; until then
+            // leave native ETA visible rather than showing stale data.
+        }
+        updatePaneArrow();
+        paneContainer.requestLayout();
     }
 
     private NavigationEngine loadEngine() {
@@ -1686,6 +1808,7 @@ public final class IntegratedNavigationActivity extends Activity {
     private void showCompactEta(int seconds, int meters) {
         // The full native ETA always stays visible in portrait, or when
         // guidance/data is unavailable. Avoid silently losing arrival data.
+        if (cockpitCollapsed) return; // Native arrival card stays visible.
         if (!landscapeCockpit || !navigationGuidanceActive || compactEtaView == null)
             return;
         if (seconds < 0 || seconds > 7 * 24 * 3600
