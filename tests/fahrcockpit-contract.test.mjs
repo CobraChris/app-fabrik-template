@@ -1157,7 +1157,7 @@ test('v35 Saphe status is truthful and warnings and diagnostic remain available'
   assert.match(cockpit,/tools\.addView\(sapheStatusButton, sapheParams\)/);
   assert.match(cockpit,/refreshSapheStatus\(\)/);
   assert.match(cockpit,/SapheNotificationProbe\.enabled\(this\)/);
-  assert.match(cockpit,/SapheIndicatorRules\.state\(installed, access, optedIn, evidence\)/);
+  assert.match(cockpit,/SapheIndicatorRules\.state\(installed, access, optedIn, evidence, observedAt, wallNow\)/);
   assert.match(cockpit,/options\.getMenu\(\)\.add\(0, MENU_SAPHE_DIAGNOSIS, 3, "Saphe-Diagnose"\)/);
   assert.match(cockpit,/case MENU_SAPHE_DIAGNOSIS:\s*showSapheProbeDialog\(\)/);
   assert.match(cockpit,/sapheBanner\.setBackgroundColor\(0xf2ab1020\)/);
