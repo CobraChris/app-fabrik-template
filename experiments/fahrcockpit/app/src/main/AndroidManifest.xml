@@ -28,6 +28,7 @@
         </intent>
     </queries>
     <application
+        android:name=".FahrCockpitApplication"
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
         android:icon="@android:drawable/ic_menu_compass"

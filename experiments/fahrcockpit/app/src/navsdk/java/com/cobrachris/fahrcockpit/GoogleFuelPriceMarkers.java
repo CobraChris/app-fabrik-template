@@ -11,8 +11,10 @@ import com.google.android.gms.maps.model.BitmapDescriptorFactory;
 import com.google.android.gms.maps.model.LatLng;
 import com.google.android.gms.maps.model.Marker;
 import com.google.android.gms.maps.model.MarkerOptions;
-import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
+import java.util.Iterator;
 
 /**
  * Tankerkoenig markers are separate from Google's native map POIs.
@@ -20,7 +22,7 @@ import java.util.List;
  */
 final class GoogleFuelPriceMarkers {
     private final Context context;
-    private final List<Marker> markers = new ArrayList<>();
+    private final Map<List<Object>, Marker> markers = new LinkedHashMap<>();
     private GoogleMap map;
 
     GoogleFuelPriceMarkers(Context context) {
@@ -29,9 +31,14 @@ final class GoogleFuelPriceMarkers {
 
     void display(GoogleMap active, FuelMapSnapshot.Snapshot snapshot,
                  NavigationEngine.FuelMarkerSelection listener) {
-        clear();
-        map = active;
-        if (active == null || snapshot == null || snapshot.stations.isEmpty()) return;
+        if (map != active) {
+            clear();
+            map = active;
+        }
+        if (active == null || snapshot == null || snapshot.stations.isEmpty()) {
+            clear();
+            return;
+        }
         boolean stale = FuelMapSnapshot.isStale(snapshot, System.currentTimeMillis());
         String checked = java.text.DateFormat.getDateTimeInstance(
             java.text.DateFormat.SHORT, java.text.DateFormat.SHORT,
@@ -42,7 +49,26 @@ final class GoogleFuelPriceMarkers {
             min = Math.min(min, s.price);
             max = Math.max(max, s.price);
         }
+        Map<List<Object>, FuelMapSnapshot.Station> desired = new LinkedHashMap<>();
         for (FuelMapSnapshot.Station s : snapshot.stations) {
+            int color = stale ? Color.rgb(117, 122, 133) : tierColor(s, min, max);
+            desired.put(FuelMarkerRenderKey.of(s.id, s.name, s.address, s.lat,
+                s.lng, s.price, s.isOpen, snapshot.type, snapshot.fetchedAt,
+                stale, color), s);
+        }
+        // Remove only obsolete markers; retained SDK markers and their bitmaps
+        // are not recreated on each 250 m GPS update.
+        Iterator<Map.Entry<List<Object>, Marker>> old = markers.entrySet().iterator();
+        while (old.hasNext()) {
+            Map.Entry<List<Object>, Marker> item = old.next();
+            if (!desired.containsKey(item.getKey())) {
+                try { item.getValue().remove(); } catch (RuntimeException ignored) {}
+                old.remove();
+            }
+        }
+        for (Map.Entry<List<Object>, FuelMapSnapshot.Station> item : desired.entrySet()) {
+            if (markers.containsKey(item.getKey())) continue;
+            FuelMapSnapshot.Station s = item.getValue();
             int color = stale ? Color.rgb(117, 122, 133) : tierColor(s, min, max);
             try {
                 Marker marker = active.addMarker(new MarkerOptions()
@@ -57,8 +83,9 @@ final class GoogleFuelPriceMarkers {
                     .anchor(0.5f, 1.0f)
                     .zIndex(9.0f));
                 if (marker != null) {
+                    // Track before tagging so a failed tag still gets removed.
+                    markers.put(item.getKey(), marker);
                     marker.setTag(s);
-                    markers.add(marker);
                 }
             } catch (RuntimeException incompatibleMap) {
                 // Never disrupt guidance just because a nonessential marker fails.
@@ -68,12 +95,18 @@ final class GoogleFuelPriceMarkers {
         }
         // The map's normal marker tap displays Google's info window. A second
         // tap on that info window opens a confirmation; never routes silently.
-        active.setOnInfoWindowClickListener(marker -> {
-            Object tagged = marker.getTag();
-            if (tagged instanceof FuelMapSnapshot.Station && listener != null) {
-                listener.onStationSelected((FuelMapSnapshot.Station) tagged);
-            }
-        });
+        try {
+            active.setOnInfoWindowClickListener(marker -> {
+                Object tagged;
+                try { tagged = marker.getTag(); }
+                catch (RuntimeException unavailable) { return; }
+                if (tagged instanceof FuelMapSnapshot.Station && listener != null) {
+                    listener.onStationSelected((FuelMapSnapshot.Station) tagged);
+                }
+            });
+        } catch (RuntimeException unavailable) {
+            android.util.Log.w("FahrCockpit", "Fuel marker listener unavailable");
+        }
     }
 
     private int tierColor(FuelMapSnapshot.Station station, double min, double max) {
@@ -117,10 +150,14 @@ final class GoogleFuelPriceMarkers {
     }
 
     void clear() {
-        for (Marker marker : markers) {
+        for (Marker marker : markers.values()) {
             try { marker.remove(); } catch (RuntimeException ignored) {}
         }
         markers.clear();
+        if (map != null) {
+            try { map.setOnInfoWindowClickListener(null); }
+            catch (RuntimeException ignored) {}
+        }
         map = null;
     }
 }

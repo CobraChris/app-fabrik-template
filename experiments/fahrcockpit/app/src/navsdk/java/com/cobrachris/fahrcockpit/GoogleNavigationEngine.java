@@ -215,7 +215,12 @@ public final class GoogleNavigationEngine implements NavigationEngine {
 
     private void notifyRemainingProgress() {
         if (closed || !startedRoute || navigator == null) return;
-        TimeAndDistance estimate = navigator.getCurrentTimeAndDistance();
+        TimeAndDistance estimate;
+        try { estimate = navigator.getCurrentTimeAndDistance(); }
+        catch (RuntimeException unavailable) {
+            status.onRouteProgress(-1, -1);
+            return;
+        }
         if (estimate != null && estimate.getSeconds() >= 0
                 && estimate.getMeters() >= 0)
             status.onRouteProgress(estimate.getSeconds(), estimate.getMeters());
@@ -224,7 +229,12 @@ public final class GoogleNavigationEngine implements NavigationEngine {
     }
 
     @Override public void setNativeEtaVisible(boolean visible) {
-        if (map != null && !closed) map.setEtaCardEnabled(visible);
+        if (map != null && !closed) {
+            try { map.setEtaCardEnabled(visible); }
+            catch (RuntimeException unavailable) {
+                android.util.Log.w("FahrCockpit", "Native ETA control unavailable");
+            }
+        }
     }
 
     private void applyAudioPreference() {
@@ -247,11 +257,19 @@ public final class GoogleNavigationEngine implements NavigationEngine {
                                          FuelMarkerSelection selection) {
         if (map == null || closed) return;
         final int generation = ++fuelMarkerGeneration;
-        map.getMapAsync(googleMap -> {
-            if (closed || generation != fuelMarkerGeneration
-                    || host.isDestroyed() || priceMarkers == null) return;
-            priceMarkers.display(googleMap, snapshot, selection);
-        });
+        try {
+            map.getMapAsync(googleMap -> {
+                if (closed || generation != fuelMarkerGeneration
+                        || host.isFinishing() || host.isDestroyed() || priceMarkers == null) return;
+                try { priceMarkers.display(googleMap, snapshot, selection); }
+                catch (RuntimeException unavailable) {
+                    priceMarkers.clear();
+                    android.util.Log.w("FahrCockpit", "Fuel map refresh unavailable");
+                }
+            });
+        } catch (RuntimeException unavailable) {
+            android.util.Log.w("FahrCockpit", "Fuel map callback unavailable");
+        }
     }
 
     @Override public void setVoiceMuted(boolean muted) {
