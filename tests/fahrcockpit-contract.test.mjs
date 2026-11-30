@@ -1675,3 +1675,17 @@ test('v43 native compact header uses supported styling without losing guidance',
   assert.match(styling,/catch \(RuntimeException unavailable\)/);
   assert.doesNotMatch(styling,/setHeaderEnabled|setFooterEnabled|setEtaCardEnabled|setDestination|startGuidance|findViewById|removeView|setVisibility|setPadding|setLayoutParams|headerDistanceUnitsTextSize|headerNextStepTextSize/);
 });
+
+
+test('SDK teardown invalidates late callbacks before independent cleanup',()=>{
+  const google=read('app/src/navsdk/java/com/cobrachris/fahrcockpit/GoogleNavigationEngine.java');
+  const destroy=google.slice(google.indexOf('@Override public void onDestroy('),google.indexOf('@Override public void onSaveInstanceState('));
+  assert.match(destroy,/if \(closed\) return;[\s\S]*closed = true;[\s\S]*\+\+fuelMarkerGeneration;[\s\S]*\+\+routeGeneration;[\s\S]*cleanupSdk\("progress listener"/);
+  assert.match(destroy,/cleanupSdk\("arrival listener"/);
+  assert.match(destroy,/cleanupSdk\("fuel markers"/);
+  assert.match(destroy,/if \(activityFinishing && navigator != null\) \{\s*cleanupSdk\("stop guidance", navigator::stopGuidance\);\s*cleanupSdk\("clear destinations", navigator::clearDestinations\);/);
+  assert.match(destroy,/cleanupSdk\("navigation view", map::onDestroy\);\s*map = null;\s*navigator = null;/);
+  assert.match(google,/private void cleanupSdk\(String operation, Runnable action\) \{\s*try \{ action.run\(\); \}\s*catch \(RuntimeException unavailable\)/);
+  assert.match(google,/map\.getMapAsync\(googleMap -> \{\s*if \(closed \|\| map == null \|\| host\.isFinishing\(\) \|\| host\.isDestroyed\(\)\) return;/);
+  assert.doesNotMatch(destroy,/setDestination\(|startGuidance\(/);
+});
