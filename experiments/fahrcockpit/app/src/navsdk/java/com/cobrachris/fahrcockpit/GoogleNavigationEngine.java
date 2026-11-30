@@ -10,6 +10,7 @@ import com.google.android.libraries.navigation.NavigationApi;
 import com.google.android.libraries.navigation.NavigationView;
 import com.google.android.libraries.navigation.Navigator;
 import com.google.android.libraries.navigation.RoutingOptions;
+import com.google.android.libraries.navigation.StylingOptions;
 import com.google.android.libraries.navigation.TimeAndDistance;
 import com.google.android.libraries.navigation.Waypoint;
 
@@ -58,11 +59,35 @@ public final class GoogleNavigationEngine implements NavigationEngine {
         map = new NavigationView(host);
         priceMarkers = new GoogleFuelPriceMarkers(host);
         map.onCreate(saved);
+        applyNavigationHeaderStyle(host.getResources().getConfiguration());
         // Navigation SDK controls are available during guided navigation.
         // Show only Google-provided speed limits; never guess missing limits.
         map.setSpeedometerEnabled(true);
         map.setSpeedLimitIconEnabled(true);
         return map;
+    }
+
+    /**
+     * Use only public SDK 7.6.1 styling API, keeping Google's complete turn
+     * card, lane guidance, icons, contrast and accessibility font scaling.
+     * This reduces text size, not the SDK-owned width or guaranteed height.
+     */
+    private void applyNavigationHeaderStyle(Configuration configuration) {
+        if (map == null || closed) return;
+        try {
+            StylingOptions style = new StylingOptions();
+            if (configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                style.headerInstructionsFirstRowTextSize(24f)
+                    .headerInstructionsSecondRowTextSize(22f)
+                    .headerDistanceValueTextSize(24f);
+                // Keep units and secondary maneuver at the SDK's default
+                // readable sizes; do not hide any guidance or lane data.
+            }
+            map.setStylingOptions(style);
+        } catch (RuntimeException unavailable) {
+            android.util.Log.w("FahrCockpit", "Navigation header styling unavailable");
+            // Native default header remains available. No routing fallback.
+        }
     }
 
     @Override public void initializeAfterLocationPermission() {
@@ -323,6 +348,7 @@ public final class GoogleNavigationEngine implements NavigationEngine {
     }
     @Override public void onConfigurationChanged(Configuration config) {
         if (map != null) map.onConfigurationChanged(config);
+        applyNavigationHeaderStyle(config);
     }
     @Override public void onTrimMemory(int level) {
         if (map != null) map.onTrimMemory(level);
