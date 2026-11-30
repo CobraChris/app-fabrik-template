@@ -1658,3 +1658,20 @@ test('v43 compact cockpit preserves native navigation and essential controls',()
   assert.match(cockpit,/compactSpotify\.setOnClickListener\(v -> changeCockpitMode\(false\)\)/);
   assert.match(cockpit,/displayRoot\.addView\(sapheBanner, new FrameLayout\.LayoutParams\(-1, -1\)\)/);
 });
+
+
+test('v43 native compact header uses supported styling without losing guidance',()=>{
+  const google=read('app/src/navsdk/java/com/cobrachris/fahrcockpit/GoogleNavigationEngine.java');
+  const gradle=read('app/build.gradle');
+  assert.match(gradle,/navigation:7\.6\.1/);
+  assert.match(google,/map\.onCreate\(saved\);\s*applyNavigationHeaderStyle\(host\.getResources\(\)\.getConfiguration\(\)\)/);
+  const styling=google.slice(google.indexOf('private void applyNavigationHeaderStyle('),google.indexOf('@Override public void initializeAfterLocationPermission('));
+  assert.match(styling,/Configuration\.ORIENTATION_LANDSCAPE/);
+  assert.match(styling,/new StylingOptions\(\)/);
+  assert.match(styling,/headerInstructionsFirstRowTextSize\(24f\)/);
+  assert.match(styling,/headerInstructionsSecondRowTextSize\(22f\)/);
+  assert.match(styling,/headerDistanceValueTextSize\(24f\)/);
+  assert.match(styling,/map\.setStylingOptions\(style\)/);
+  assert.match(styling,/catch \(RuntimeException unavailable\)/);
+  assert.doesNotMatch(styling,/setHeaderEnabled|setFooterEnabled|setEtaCardEnabled|setDestination|startGuidance|findViewById|removeView|setVisibility|setPadding|setLayoutParams|headerDistanceUnitsTextSize|headerNextStepTextSize/);
+});
