@@ -15,7 +15,7 @@ public final class SapheIndicatorRulesTest {
             .contains("nicht bestätigt"));
     }
 
-    @Test public void greenOnlyForExplicitGattObservationIndependentlyOfNotifications() {
+    @Test public void gattObservationIndependentlyOfNotifications() {
         for(boolean access : new boolean[]{true,false})
             for(boolean optedIn : new boolean[]{true,false}) {
                 assertEquals(SapheIndicatorRules.State.DEVICE_OBSERVED_CONNECTED,
@@ -56,5 +56,24 @@ public final class SapheIndicatorRulesTest {
             .contains("Benachrichtigungszugriff"));
         assertTrue(SapheIndicatorRules.description(true,true,false)
             .contains("Warnanzeige ausgeschaltet"));
+    }
+    @Test public void actualNotificationGivesTemporaryGreenWithoutGatt() {
+        long now = 1_000_000L;
+        for (SapheIndicatorRules.Evidence evidence : new SapheIndicatorRules.Evidence[]{
+                SapheIndicatorRules.Evidence.UNKNOWN, SapheIndicatorRules.Evidence.NOT_OBSERVED}) {
+            assertEquals(SapheIndicatorRules.State.RECENT_NOTIFICATION,
+                SapheIndicatorRules.state(true,true,true,evidence,now-1,now));
+            assertTrue(SapheIndicatorRules.description(true,true,true,evidence,now-1,now)
+                .contains("Mitteilung"));
+            assertNotEquals(SapheIndicatorRules.State.RECENT_NOTIFICATION,
+                SapheIndicatorRules.state(true,true,true,evidence,
+                    now-SapheIndicatorRules.NOTIFICATION_GREEN_MS,now));
+            assertNotEquals(SapheIndicatorRules.State.RECENT_NOTIFICATION,
+                SapheIndicatorRules.state(true,false,true,evidence,now-1,now));
+            assertNotEquals(SapheIndicatorRules.State.RECENT_NOTIFICATION,
+                SapheIndicatorRules.state(true,true,true,evidence,now+1,now));
+        }
+        assertEquals(SapheIndicatorRules.State.ACTION_REQUIRED,
+            SapheIndicatorRules.state(false,true,true,SapheIndicatorRules.Evidence.UNKNOWN,now,now));
     }
 }

@@ -126,6 +126,8 @@ public final class IntegratedNavigationActivity extends Activity {
     private Runnable pendingSuggestions;
     private int suggestionGeneration;
     private boolean applyingSuggestion;
+    private int routeResolveGeneration;
+    private String pendingRouteTarget;
     private String selectedDisplay;
     private String selectedTarget;
     private List<DestinationStore.Entry> addressSuggestions = new ArrayList<>();
@@ -534,6 +536,7 @@ public final class IntegratedNavigationActivity extends Activity {
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
             @Override public void afterTextChanged(Editable value) {
                 if (applyingSuggestion) return;
+                cancelPendingRouteResolution();
                 selectedDisplay = null;
                 selectedTarget = null;
                 scheduleDestinationSuggestions(value.toString());
@@ -1052,7 +1055,10 @@ public final class IntegratedNavigationActivity extends Activity {
             String detail = entry.target.equalsIgnoreCase(entry.label)
                 ? "" : "\n" + entry.target;
             addSuggestionRow(heading + detail,
-                () -> applyDestinationSuggestion(entry.label, entry.target));
+                () -> {
+                    if (entry.favorite) startStoredDestination(entry);
+                    else applyDestinationSuggestion(entry.label, entry.target);
+                });
         }
         int remaining = Math.max(0, 6 - count);
         if (placesAutocomplete != null) {
@@ -1104,6 +1110,8 @@ public final class IntegratedNavigationActivity extends Activity {
         String display = RouteTargetRules.clean(label);
         String actual = RouteTargetRules.clean(target);
         if (display == null || actual == null) return;
+        if (pendingRouteTarget != null && !pendingRouteTarget.equals(actual))
+            cancelPendingRouteResolution();
         suggestionGeneration++;
         if (pendingSuggestions != null) handler.removeCallbacks(pendingSuggestions);
         applyingSuggestion = true;
@@ -1239,10 +1247,9 @@ public final class IntegratedNavigationActivity extends Activity {
             // address is passed on selection and remains editable in Manage.
             labels[i] = (item.favorite ? "★ " : "↶ ") + item.label;
         }
-        new AlertDialog.Builder(this).setTitle("Gespeicherte und letzte Ziele")
+        new AlertDialog.Builder(this).setTitle("Gespeicherte und letzte Ziele · direkt starten")
             .setItems(labels, (dialog, which) ->
-                applyDestinationSuggestion(entries.get(which).label,
-                    entries.get(which).target))
+                startStoredDestination(entries.get(which)))
             .setNeutralButton("Alle Ziele verwalten", (dialog, which) ->
                 showManageFavorites())
             .setNegativeButton("Abbrechen", (dialog, which) -> {})
@@ -1377,6 +1384,20 @@ public final class IntegratedNavigationActivity extends Activity {
             .show();
     }
 
+    private void startStoredDestination(DestinationStore.Entry entry) {
+        if (entry == null || RouteTargetRules.clean(entry.label) == null
+                || RouteTargetRules.clean(entry.target) == null) return;
+        applyDestinationSuggestion(entry.label, entry.target);
+        // The user explicitly tapped a stored destination to start guidance.
+        // Reuse existing geocoding, quota and engine checks; never auto-route on load.
+        resolveAndStartRoute();
+    }
+
+    private void cancelPendingRouteResolution() {
+        ++routeResolveGeneration;
+        pendingRouteTarget = null;
+    }
+
     private void resolveAndStartRoute() {
         if (engine == null || !engine.ready()) {
             showStatus(isOsmPreview()
@@ -1391,6 +1412,9 @@ public final class IntegratedNavigationActivity extends Activity {
             destination.setError("Bitte ein gültiges Ziel eingeben.");
             return;
         }
+        if (target.equals(pendingRouteTarget)) return;
+        final int requestGeneration = ++routeResolveGeneration;
+        pendingRouteTarget = target;
         chosenTarget = display;
         showStatus(isOsmPreview()
             ? "Ziel wird ermittelt – noch keine Offline-Routenberechnung."
@@ -1398,7 +1422,10 @@ public final class IntegratedNavigationActivity extends Activity {
         NavigationDestinationResolver.resolve(this, target,
             new NavigationDestinationResolver.Callback() {
             @Override public void resolved(double lat, double lng, String name) {
-                if (isFinishing() || isDestroyed()) return;
+                if (isFinishing() || isDestroyed()
+                        || requestGeneration != routeResolveGeneration
+                        || !target.equals(pendingRouteTarget)) return;
+                pendingRouteTarget = null;
                 final String readable = display.equals(selectedDisplay)
                     ? display : name;
                 String coords = IntegratedNavigationRules.displayCoordinates(lat,lng);
@@ -1429,8 +1456,8 @@ public final class IntegratedNavigationActivity extends Activity {
                         .show();
                     return;
                 }
-                // The user's deliberate 'Route berechnen' button press is the
-                // sole trigger for this Google Navigation SDK route request.
+                // A deliberate route button press or stored-destination tap
+                // authorizes this single Google Navigation SDK route request.
                 // Geocoding may be asynchronous: reject an obsolete target,
                 // and let the existing NavigationRequestBudget guard every call.
                 if (!target.equals(selectedNavigationTarget())) {
@@ -1447,6 +1474,9 @@ public final class IntegratedNavigationActivity extends Activity {
                 }
             }
             @Override public void failed(String message) {
+                if (isFinishing() || isDestroyed()
+                        || requestGeneration != routeResolveGeneration) return;
+                pendingRouteTarget = null;
                 showStatus(message);
             }
         });
@@ -1840,13 +1870,16 @@ public final class IntegratedNavigationActivity extends Activity {
         // Never count the same cached negative reading twice: a second *new*
         // complete GATT sample is required before displaying red.
         SapheIndicatorRules.Evidence evidence = sapheBluetoothEvidenceGate.current();
+        long wallNow = System.currentTimeMillis();
+        long observedAt = latestSapheNotification(wallNow);
         SapheIndicatorRules.State next =
-            SapheIndicatorRules.state(installed, access, optedIn, evidence);
+            SapheIndicatorRules.state(installed, access, optedIn, evidence, observedAt, wallNow);
         if (lastSapheIndicatorState != next) {
-            // GREEN = selected hardware observed by Android GATT;
-            // warning detection and Saphe Link readiness are separate.
+            // GREEN = selected hardware observed or recent genuine package event;
+            // neither is proof of ongoing warning readiness.
             int color;
             switch (next) {
+                case RECENT_NOTIFICATION:
                 case DEVICE_OBSERVED_CONNECTED: color = 0xff29864b; break;
                 case ACTION_REQUIRED:
                 case DEVICE_NOT_OBSERVED: color = 0xffb92e3c; break;
@@ -1857,7 +1890,7 @@ public final class IntegratedNavigationActivity extends Activity {
             lastSapheIndicatorState = next;
         }
         String help = SapheIndicatorRules.description(
-            installed, access, optedIn, evidence);
+            installed, access, optedIn, evidence, observedAt, wallNow);
         String status = "Saphe öffnen. " + help
             + ". Langes Drücken öffnet Diagnose und Bluetooth-Einrichtung.";
         if (safetyEventCount > 0)
@@ -1956,16 +1989,19 @@ public final class IntegratedNavigationActivity extends Activity {
             .setNegativeButton("Abbrechen", null).show();
     }
 
+    private long latestSapheNotification(long now) {
+        long observedAt = SapheNotificationProbe.enabled(this)
+            ? SapheNotificationProbe.lastObservedAt(this) : 0L;
+        long diagnosticAt = SapheDiagnosticSession.active(this, now)
+            ? SapheDiagnosticSession.lastSapheAt(this) : 0L;
+        // Both sources record the genuine Saphe package only, never self-test.
+        return Math.max(observedAt, diagnosticAt);
+    }
+
     private void refreshSapheNotificationProbe() {
         refreshSapheStatus();
         if (sapheBanner == null) return;
-        long observedAt = SapheNotificationProbe.enabled(this)
-            ? SapheNotificationProbe.lastObservedAt(this) : 0L;
-        long diagnosticAt = SapheDiagnosticSession.active(this, System.currentTimeMillis())
-            ? SapheDiagnosticSession.lastSapheAt(this) : 0L;
-        // Both probes can observe one Android notification. Use the later
-        // timestamp as a single visual event rather than double counting.
-        observedAt = Math.max(observedAt, diagnosticAt);
+        long observedAt = latestSapheNotification(System.currentTimeMillis());
         if (observedAt > sapheLastShownAt) {
             sapheLastShownAt = observedAt;
             if (SapheNotificationRules.isRecent(
@@ -2190,6 +2226,7 @@ public final class IntegratedNavigationActivity extends Activity {
         super.onPause();
     }
     @Override protected void onStop() {
+        cancelPendingRouteResolution();
         if (autoFuelRefreshController != null)
             autoFuelRefreshController.setVisible(false);
         handler.removeCallbacks(musicRefresh);

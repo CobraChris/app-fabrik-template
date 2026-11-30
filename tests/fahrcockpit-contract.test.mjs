@@ -1623,3 +1623,18 @@ test('v42 local diagnostics and nonblocking Saphe are bounded and do not route o
   assert.match(cockpit,/sap[h]eBluetoothWorker\.shutdownNow/);
   assert.match(markers,/markers\.containsKey\(item\.getKey\(\)\)/);
 });
+
+
+test('v42 saved destinations start only on explicit tap and Saphe events expire',()=>{
+  const cockpit=java('IntegratedNavigationActivity');
+  const rules=java('SapheIndicatorRules');
+  assert.match(cockpit,/startStoredDestination\(entries\.get\(which\)\)/);
+  assert.match(cockpit,/if \(entry\.favorite\) startStoredDestination\(entry\)/);
+  assert.match(cockpit,/applyDestinationSuggestion\(entry\.label, entry\.target\);[\s\S]{0,300}resolveAndStartRoute\(\);/);
+  assert.match(cockpit,/requestGeneration != routeResolveGeneration/);
+  assert.match(cockpit,/if \(target\.equals\(pendingRouteTarget\)\) return;/);
+  assert.match(cockpit,/case RECENT_NOTIFICATION:/);
+  assert.match(rules,/NOTIFICATION_GREEN_MS = 15L \* 60_000L/);
+  assert.match(rules,/now - observedAt < NOTIFICATION_GREEN_MS/);
+  assert.match(cockpit,/latestSapheNotification\(wallNow\)/);
+});
