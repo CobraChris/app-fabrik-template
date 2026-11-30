@@ -61,6 +61,17 @@ final class SpotifyMedia {
     }
 
     static State read(Context context) {
+        try {
+            return readSession(context);
+        } catch (RuntimeException unavailable) {
+            // Media session may disappear between enumeration and metadata read.
+            // Fail only this panel, not the active navigation.
+            return new State("Spotify vorübergehend nicht verfügbar", false,
+                false, false, false, false, -1L, -1L);
+        }
+    }
+
+    private static State readSession(Context context) {
         MediaController controller = spotify(context);
         if (controller == null) {
             // Distinguish a missing Android grant from a granted but inactive

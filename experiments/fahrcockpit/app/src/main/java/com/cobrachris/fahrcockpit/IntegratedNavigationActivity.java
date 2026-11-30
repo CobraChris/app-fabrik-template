@@ -6,6 +6,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.os.Build;
 import android.app.Activity;
+import android.content.Context;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.net.Uri;
@@ -87,6 +88,10 @@ public final class IntegratedNavigationActivity extends Activity {
     private final SapheBluetoothEvidenceGate sapheBluetoothEvidenceGate =
         new SapheBluetoothEvidenceGate();
     private long lastSapheBluetoothCheckAt;
+    private final java.util.concurrent.ExecutorService sapheBluetoothWorker =
+        java.util.concurrent.Executors.newSingleThreadExecutor();
+    private boolean sapheBluetoothCheckPending;
+    private int sapheBluetoothGeneration;
     private TextView currentSpeedView;
     private TextView compactEtaView;
     private boolean landscapeCockpit;
@@ -130,9 +135,16 @@ public final class IntegratedNavigationActivity extends Activity {
 
     private final Runnable musicRefresh = new Runnable() {
         @Override public void run() {
+            if (isFinishing() || isDestroyed()) return;
             if (spotifyState != null) {
-                updateMusic();
-                refreshSapheNotificationProbe();
+                try { updateMusic(); }
+                catch (RuntimeException unavailable) {
+                    android.util.Log.w("FahrCockpit", "Spotify panel refresh failed");
+                }
+                try { refreshSapheNotificationProbe(); }
+                catch (RuntimeException unavailable) {
+                    android.util.Log.w("FahrCockpit", "Saphe panel refresh failed");
+                }
             }
             handler.postDelayed(this, 1800L);
         }
@@ -1794,11 +1806,31 @@ public final class IntegratedNavigationActivity extends Activity {
         // Read Android's GATT list only in the foreground, at most every 5 s,
         // and only after the user granted Bluetooth Connect. Never scan/pair.
         long now = SystemClock.elapsedRealtime();
-        if (cockpitResumed && (lastSapheBluetoothCheckAt == 0L
+        if (cockpitResumed && !sapheBluetoothCheckPending
+                && !sapheBluetoothWorker.isShutdown()
+                && (lastSapheBluetoothCheckAt == 0L
                 || now - lastSapheBluetoothCheckAt >= SAPHE_BLUETOOTH_REFRESH_MS)) {
-            sapheBluetoothObservation = SapheBluetoothStatus.read(this);
-            sapheBluetoothEvidenceGate.sample(sapheBluetoothObservation.link);
+            sapheBluetoothCheckPending = true;
             lastSapheBluetoothCheckAt = now;
+            final int generation = sapheBluetoothGeneration;
+            final Context app = getApplicationContext();
+            sapheBluetoothWorker.execute(() -> {
+                SapheBluetoothStatus.Observation result;
+                try { result = SapheBluetoothStatus.read(app); }
+                catch (RuntimeException unavailable) {
+                    result = new SapheBluetoothStatus.Observation(
+                        SapheBluetoothStatus.Link.UNKNOWN, "Bluetooth-Abfrage fehlgeschlagen");
+                }
+                final SapheBluetoothStatus.Observation observed = result;
+                handler.post(() -> {
+                    sapheBluetoothCheckPending = false;
+                    if (!cockpitResumed || isFinishing() || isDestroyed()
+                            || generation != sapheBluetoothGeneration) return;
+                    sapheBluetoothObservation = observed;
+                    sapheBluetoothEvidenceGate.sample(observed.link);
+                    refreshSapheStatus();
+                });
+            });
         }
         // Never count the same cached negative reading twice: a second *new*
         // complete GATT sample is required before displaying red.
@@ -1830,6 +1862,7 @@ public final class IntegratedNavigationActivity extends Activity {
     }
 
     private void invalidateSapheBluetoothObservation() {
+        ++sapheBluetoothGeneration;
         lastSapheBluetoothCheckAt = 0L;
         sapheBluetoothEvidenceGate.reset();
         sapheBluetoothObservation = new SapheBluetoothStatus.Observation(
@@ -2147,6 +2180,7 @@ public final class IntegratedNavigationActivity extends Activity {
             autoFuelRefreshController.setVisible(false);
         stopSpeedUpdates();
         cockpitResumed = false;
+        ++sapheBluetoothGeneration;
         if (engine != null) engine.onPause();
         super.onPause();
     }
@@ -2160,6 +2194,8 @@ public final class IntegratedNavigationActivity extends Activity {
         super.onStop();
     }
     @Override protected void onDestroy() {
+        ++sapheBluetoothGeneration;
+        sapheBluetoothWorker.shutdownNow();
         if (autoFuelRefreshController != null)
             autoFuelRefreshController.shutdown();
         stopSpeedUpdates();
