@@ -61,6 +61,7 @@ public final class IntegratedNavigationActivity extends Activity {
     private static final int MENU_PARKING_SHOW = 5106;
     private static final int MENU_PARKING_SAVE = 5107;
     private static final int MENU_FUEL_ROUTES = 5108;
+    private static final int MENU_STABILITY = 5109;
     private static final String STATE_TARGET = "target";
     private static final String STATE_SELECTED_DISPLAY = "selected_display";
     private static final String STATE_SELECTED_TARGET = "selected_target";
@@ -407,6 +408,7 @@ public final class IntegratedNavigationActivity extends Activity {
                     panelLeft ? "Bedienfeld nach rechts" : "Bedienfeld nach links");
             }
             options.getMenu().add(0, MENU_APP_UPDATE, 1, "App aktualisieren");
+            options.getMenu().add(0, MENU_STABILITY, 8, "Absturzdiagnose");
             options.getMenu().add(0, MENU_FUEL_SETTINGS, 2,
                 "Tankstellen-Einstellungen");
             options.getMenu().add(0, MENU_SAPHE_DIAGNOSIS, 3, "Saphe-Diagnose");
@@ -439,6 +441,9 @@ public final class IntegratedNavigationActivity extends Activity {
                             root.addView(mapPane, mapParams);
                             root.addView(cockpitPane, controlParams);
                         }
+                        return true;
+                    case MENU_STABILITY:
+                        CrashDiagnostics.show(this);
                         return true;
                     case MENU_APP_UPDATE:
                         startActivity(new Intent(this, UpdateActivity.class));
@@ -1827,7 +1832,7 @@ public final class IntegratedNavigationActivity extends Activity {
                     if (!cockpitResumed || isFinishing() || isDestroyed()
                             || generation != sapheBluetoothGeneration) return;
                     sapheBluetoothObservation = observed;
-                    sapheBluetoothEvidenceGate.sample(observed.link);
+                    sapheBluetoothEvidenceGate.sample(sapheBluetoothObservation.link);
                     refreshSapheStatus();
                 });
             });
