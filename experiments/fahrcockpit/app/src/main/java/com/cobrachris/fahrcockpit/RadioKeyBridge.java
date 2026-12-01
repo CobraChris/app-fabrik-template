@@ -83,8 +83,14 @@ final class RadioKeyBridge {
                     private boolean valid() { return session == current && active(); }
                     @Override public boolean onMediaButtonEvent(Intent intent) {
                         if (!valid() || intent == null) return false;
-                        KeyEvent event = intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT);
-                        return handle(event, "Session") || super.onMediaButtonEvent(intent);
+                        try {
+                            KeyEvent event = intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT);
+                            return handle(event, "Session") || super.onMediaButtonEvent(intent);
+                        } catch (RuntimeException unavailable) {
+                            note("Medienereignis nicht verfügbar");
+                            hold.cancel(); handler.removeCallbacks(tick);
+                            return false;
+                        }
                     }
                     @Override public void onSkipToNext() { if (valid()) direct(RadioKeyHold.Command.NEXT); }
                     @Override public void onSkipToPrevious() { if (valid()) direct(RadioKeyHold.Command.PREVIOUS); }
@@ -139,7 +145,7 @@ final class RadioKeyBridge {
         int code = event.getKeyCode(), action = event.getAction();
         RadioKeyHold.Key k = key(code);
         boolean transportKey = code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
-            || code == KeyEvent.KEYCODE_HEADSETOOK || code == KeyEvent.KEYCODE_MEDIA_PLAY
+            || code == KeyEvent.KEYCODE_MEDIA_PLAY
             || code == KeyEvent.KEYCODE_MEDIA_PAUSE || code == KeyEvent.KEYCODE_MEDIA_STOP;
         if (k == null && !transportKey) return false;
         if (action != KeyEvent.ACTION_DOWN && action != KeyEvent.ACTION_UP) return false;
