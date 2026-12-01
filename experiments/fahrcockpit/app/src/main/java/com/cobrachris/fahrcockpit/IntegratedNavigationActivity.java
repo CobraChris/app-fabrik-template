@@ -62,6 +62,8 @@ public final class IntegratedNavigationActivity extends Activity {
     private static final int MENU_PARKING_SAVE = 5107;
     private static final int MENU_FUEL_ROUTES = 5108;
     private static final int MENU_STABILITY = 5109;
+    private static final int MENU_RADIO_KEYS = 5110;
+    private RadioKeyBridge radioKeys;
     private static final String STATE_TARGET = "target";
     private static final String STATE_SELECTED_DISPLAY = "selected_display";
     private static final String STATE_SELECTED_TARGET = "selected_target";
@@ -162,6 +164,7 @@ public final class IntegratedNavigationActivity extends Activity {
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        radioKeys = new RadioKeyBridge(this);
         getWindow().setStatusBarColor(Ui.BG);
         getWindow().setNavigationBarColor(Ui.BG);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
@@ -445,6 +448,7 @@ public final class IntegratedNavigationActivity extends Activity {
             }
             options.getMenu().add(0, MENU_APP_UPDATE, 1, "App aktualisieren");
             options.getMenu().add(0, MENU_STABILITY, 8, "Absturzdiagnose");
+            options.getMenu().add(0, MENU_RADIO_KEYS, 9, "Radiotastensteuerung (Beta)");
             options.getMenu().add(0, MENU_FUEL_SETTINGS, 2,
                 "Tankstellen-Einstellungen");
             options.getMenu().add(0, MENU_SAPHE_DIAGNOSIS, 3, "Saphe-Diagnose");
@@ -478,6 +482,9 @@ public final class IntegratedNavigationActivity extends Activity {
                             root.addView(cockpitPane, controlParams);
                         }
                         updatePaneArrow();
+                        return true;
+                    case MENU_RADIO_KEYS:
+                        if (radioKeys != null) radioKeys.show();
                         return true;
                     case MENU_STABILITY:
                         CrashDiagnostics.show(this);
@@ -1631,6 +1638,7 @@ public final class IntegratedNavigationActivity extends Activity {
 
     private void updateMusic() {
         SpotifyMedia.State state = SpotifyMedia.read(this);
+        if (radioKeys != null) radioKeys.sync(state);
         boolean allowed = Permissions.isMediaListenerEnabled(this);
         String nextAction = SpotifyDisplayRules.nextAction(allowed, state.connected);
         spotifySetup.setVisibility(nextAction == null ? View.GONE : View.VISIBLE);
@@ -2333,6 +2341,7 @@ public final class IntegratedNavigationActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         cockpitResumed = true;
+        if (radioKeys != null) radioKeys.resume();
         invalidateSapheBluetoothObservation(); // Recheck after Saphe or permission UI.
         startSpeedUpdates();
         if (autoFuelRefreshController != null)
@@ -2344,10 +2353,15 @@ public final class IntegratedNavigationActivity extends Activity {
             updateFuelMarkers();
         }
     }
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        if (radioKeys != null && radioKeys.activityKey(event)) return true;
+        return super.dispatchKeyEvent(event);
+    }
     @Override protected void onPause() {
         if (autoFuelRefreshController != null)
             autoFuelRefreshController.setVisible(false);
         stopSpeedUpdates();
+        if (radioKeys != null) radioKeys.pause();
         cockpitResumed = false;
         ++sapheBluetoothGeneration;
         if (engine != null) engine.onPause();
@@ -2364,6 +2378,7 @@ public final class IntegratedNavigationActivity extends Activity {
         super.onStop();
     }
     @Override protected void onDestroy() {
+        if (radioKeys != null) radioKeys.pause();
         ++sapheBluetoothGeneration;
         sapheBluetoothWorker.shutdownNow();
         if (autoFuelRefreshController != null)
