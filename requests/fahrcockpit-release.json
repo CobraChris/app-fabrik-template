@@ -1,8 +1,8 @@
 {
   "schema": 2,
   "intent": "fahrcockpit-signed-beta",
-  "request_id": "2026-12-01-fahrcockpit-v45-navsdk-791",
-  "source_sha": "a107f830bf1250fada11969a0fe02bacd23272ca",
-  "expected_version_code": 45,
+  "request_id": "2026-12-01-fahrcockpit-v46-radio-keys",
+  "source_sha": "404f0c17e0bca4b6e89e65df41326bf8932e272d",
+  "expected_version_code": 46,
   "variant": "google-sdk-only"
 }
