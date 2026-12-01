@@ -102,6 +102,22 @@ final class SpotifyMedia {
             position, duration);
     }
 
+    /** Explicit transport requests from the opt-in radio bridge; never toggle on an explicit pause. */
+    static boolean radioTransport(Context context, long action) {
+        try {
+            MediaController c = spotify(context);
+            if (c == null) return false;
+            PlaybackState p = c.getPlaybackState();
+            if (p == null || (p.getActions() & action) == 0L) return false;
+            MediaController.TransportControls controls = c.getTransportControls();
+            if (action == PlaybackState.ACTION_PLAY) controls.play();
+            else if (action == PlaybackState.ACTION_PAUSE) controls.pause();
+            else if (action == PlaybackState.ACTION_STOP) controls.stop();
+            else return false;
+            return true;
+        } catch (RuntimeException unavailable) { return false; }
+    }
+
     /** User-triggered seek; requires Spotify to advertise SEEK_TO and duration. */
     static String seekAbsolute(Context context, long positionMs) {
         MediaController controller = spotify(context);
