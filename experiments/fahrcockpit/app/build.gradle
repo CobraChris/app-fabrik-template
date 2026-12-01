@@ -47,8 +47,8 @@ android {
                 ? 'FahrCockpit' : 'FahrCockpit (Test)')]
         minSdk 30
         targetSdk withGoogleNavSdk ? 36 : 35
-        versionCode 44
-        versionName '0.9.42-beta'
+        versionCode 45
+        versionName '0.9.43-beta'
         buildConfigField 'String', 'NAVSDK_API_KEY', '"' + googleNavKey + '"'
         buildConfigField 'boolean', 'VISUAL_PREVIEW', visualPreview.toString()
         buildConfigField 'boolean', 'GOOGLE_ONLY', googleOnly.toString()
@@ -88,8 +88,8 @@ dependencies {
     implementation 'androidx.core:core:1.13.1'
     testImplementation 'junit:junit:4.13.2'
     if (withGoogleNavSdk) {
-        implementation 'com.google.android.libraries.navigation:navigation:7.6.1'
-        coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs_nio:2.0.3'
+        implementation 'com.google.android.libraries.navigation:navigation:7.9.1'
+        coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs_nio:2.1.5'
     }
     if (withGooglePlaces) {
         // Navigation SDK already packages com.google.android.gms.maps classes.
