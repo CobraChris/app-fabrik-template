@@ -2358,10 +2358,10 @@ public final class IntegratedNavigationActivity extends Activity {
         return super.dispatchKeyEvent(event);
     }
     @Override protected void onPause() {
-        if (radioKeys != null) radioKeys.pause();
         if (autoFuelRefreshController != null)
             autoFuelRefreshController.setVisible(false);
         stopSpeedUpdates();
+        if (radioKeys != null) radioKeys.pause();
         cockpitResumed = false;
         ++sapheBluetoothGeneration;
         if (engine != null) engine.onPause();
