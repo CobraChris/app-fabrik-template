@@ -33,3 +33,10 @@ jobs:
           gradle-version: '8.13'
       - name: Gradle Unit-Tests, Lint und Debug-APK
         run: gradle --no-daemon -p experiments/fahrcockpit :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+      - name: Debug-APK als CI-Artefakt (nicht fuer Updates)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: android-app-debug-${{ github.run_id }}
+          path: experiments/fahrcockpit/app/build/outputs/apk/debug/*-debug.apk
+          if-no-files-found: error
+          retention-days: 7
