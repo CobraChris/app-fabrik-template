@@ -94,6 +94,9 @@ export const GOOGLE_V44_APPROVED_SHA = '53dc464f2e5ca08e8977c00dc016b6080333a8a9
 // v45 draft: merge only after exact-source CI and explicit user approval.
 export const GOOGLE_V45_SOURCE_REF = 'refs/heads/fix/fahrcockpit-v45-navsdk-791';
 export const GOOGLE_V45_APPROVED_SHA = 'a107f830bf1250fada11969a0fe02bacd23272ca';
+// v46 candidate: merge only after exact-source CI and explicit user approval.
+export const GOOGLE_V46_SOURCE_REF = 'refs/heads/feature/fahrcockpit-v46-radio-keys';
+export const GOOGLE_V46_APPROVED_SHA = '404f0c17e0bca4b6e89e65df41326bf8932e272d';
 
 export function validateRequest(r) {
   if (!r || Array.isArray(r) || typeof r !== 'object') throw Error('Not an object');
@@ -120,7 +123,7 @@ export function validateRequest(r) {
     return { sha:r.source_sha, code:r.expected_version_code };
   }
   if (r.variant !== 'google-sdk-only' ||
-      r.expected_version_code < 21 || r.expected_version_code > 45)
+      r.expected_version_code < 21 || r.expected_version_code > 46)
     throw Error('Google-only release must explicitly exclude OSM and preview; v23+ requires new review');
   if (r.expected_version_code === 22 &&
       r.request_id !== '2026-11-13-fahrcockpit-v22-google-only')
@@ -213,6 +216,10 @@ export function validateRequest(r) {
       (r.request_id !== '2026-12-01-fahrcockpit-v45-navsdk-791' ||
        r.source_sha !== GOOGLE_V45_APPROVED_SHA))
     throw Error('Unapproved v45 release identity or source SHA');
+  if (r.expected_version_code === 46 &&
+      (r.request_id !== '2026-12-01-fahrcockpit-v46-radio-keys' ||
+       r.source_sha !== GOOGLE_V46_APPROVED_SHA))
+    throw Error('Unapproved v46 release identity or source SHA');
   return { sha:r.source_sha, code:r.expected_version_code,
     variant:r.variant };
 }
@@ -251,6 +258,7 @@ export function sourceRefFor(variant, code = 21) {
   if (code === 43) return GOOGLE_V43_SOURCE_REF;
   if (code === 44) return GOOGLE_V44_SOURCE_REF;
   if (code === 45) return GOOGLE_V45_SOURCE_REF;
+  if (code === 46) return GOOGLE_V46_SOURCE_REF;
   throw Error('Unapproved Google-only release version');
 }
 export function validateSource(sha, remote, variant = 'legacy', code = 21) {
