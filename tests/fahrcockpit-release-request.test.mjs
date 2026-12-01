@@ -659,7 +659,7 @@ test('v45 SDK beta pins exact source and version-scoped build tools',()=>{
 
 
 test('v46 radio beta pins exact source and retains the version-scoped build and release gates',()=>{
-  const pinned='666d25f46e4d5330baf2cce57409a9258aac6775';
+  const pinned='404f0c17e0bca4b6e89e65df41326bf8932e272d';
   const candidate={schema:2,intent:'fahrcockpit-signed-beta',request_id:'2026-12-01-fahrcockpit-v46-radio-keys',source_sha:pinned,expected_version_code:46,variant:'google-sdk-only'};
   assert.equal(GOOGLE_V46_APPROVED_SHA,pinned);
   assert.equal(GOOGLE_V46_SOURCE_REF,'refs/heads/feature/fahrcockpit-v46-radio-keys');
