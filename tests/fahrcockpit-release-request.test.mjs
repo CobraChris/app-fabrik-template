@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {validateRequest,validateEvent,validatePush,validateSource,sourceRefFor,SOURCE_REF,GOOGLE_SOURCE_REF,GOOGLE_V22_SOURCE_REF,GOOGLE_V23_SOURCE_REF,GOOGLE_V23_APPROVED_SHA,GOOGLE_V24_SOURCE_REF,GOOGLE_V24_APPROVED_SHA,GOOGLE_V25_SOURCE_REF,GOOGLE_V25_APPROVED_SHA,GOOGLE_V26_SOURCE_REF,GOOGLE_V26_APPROVED_SHA,GOOGLE_V27_SOURCE_REF,GOOGLE_V27_APPROVED_SHA,GOOGLE_V28_SOURCE_REF,GOOGLE_V28_APPROVED_SHA,GOOGLE_V29_SOURCE_REF,GOOGLE_V29_APPROVED_SHA,GOOGLE_V31_SOURCE_REF,GOOGLE_V31_APPROVED_SHA,GOOGLE_V32_SOURCE_REF,GOOGLE_V32_APPROVED_SHA,GOOGLE_V33_SOURCE_REF,GOOGLE_V33_APPROVED_SHA,GOOGLE_V34_SOURCE_REF,GOOGLE_V34_APPROVED_SHA,GOOGLE_V35_SOURCE_REF,GOOGLE_V35_APPROVED_SHA,GOOGLE_V36_SOURCE_REF,GOOGLE_V36_APPROVED_SHA,GOOGLE_V37_SOURCE_REF,GOOGLE_V37_APPROVED_SHA,GOOGLE_V38_SOURCE_REF,GOOGLE_V38_APPROVED_SHA,GOOGLE_V40_SOURCE_REF,GOOGLE_V40_APPROVED_SHA,GOOGLE_V41_SOURCE_REF,GOOGLE_V41_APPROVED_SHA,GOOGLE_V42_SOURCE_REF,GOOGLE_V42_APPROVED_SHA,GOOGLE_V43_SOURCE_REF,GOOGLE_V43_APPROVED_SHA,GOOGLE_V44_SOURCE_REF,GOOGLE_V44_APPROVED_SHA}
+import {validateRequest,validateEvent,validatePush,validateSource,sourceRefFor,SOURCE_REF,GOOGLE_SOURCE_REF,GOOGLE_V22_SOURCE_REF,GOOGLE_V23_SOURCE_REF,GOOGLE_V23_APPROVED_SHA,GOOGLE_V24_SOURCE_REF,GOOGLE_V24_APPROVED_SHA,GOOGLE_V25_SOURCE_REF,GOOGLE_V25_APPROVED_SHA,GOOGLE_V26_SOURCE_REF,GOOGLE_V26_APPROVED_SHA,GOOGLE_V27_SOURCE_REF,GOOGLE_V27_APPROVED_SHA,GOOGLE_V28_SOURCE_REF,GOOGLE_V28_APPROVED_SHA,GOOGLE_V29_SOURCE_REF,GOOGLE_V29_APPROVED_SHA,GOOGLE_V31_SOURCE_REF,GOOGLE_V31_APPROVED_SHA,GOOGLE_V32_SOURCE_REF,GOOGLE_V32_APPROVED_SHA,GOOGLE_V33_SOURCE_REF,GOOGLE_V33_APPROVED_SHA,GOOGLE_V34_SOURCE_REF,GOOGLE_V34_APPROVED_SHA,GOOGLE_V35_SOURCE_REF,GOOGLE_V35_APPROVED_SHA,GOOGLE_V36_SOURCE_REF,GOOGLE_V36_APPROVED_SHA,GOOGLE_V37_SOURCE_REF,GOOGLE_V37_APPROVED_SHA,GOOGLE_V38_SOURCE_REF,GOOGLE_V38_APPROVED_SHA,GOOGLE_V40_SOURCE_REF,GOOGLE_V40_APPROVED_SHA,GOOGLE_V41_SOURCE_REF,GOOGLE_V41_APPROVED_SHA,GOOGLE_V42_SOURCE_REF,GOOGLE_V42_APPROVED_SHA,GOOGLE_V43_SOURCE_REF,GOOGLE_V43_APPROVED_SHA,GOOGLE_V44_SOURCE_REF,GOOGLE_V44_APPROVED_SHA,GOOGLE_V45_SOURCE_REF,GOOGLE_V45_APPROVED_SHA}
   from '../scripts/fahrcockpit-release-request.mjs';
 const sha='e6da2f64b027848d001b0f8f6158c5d5768171b0';
 const request={schema:1,intent:'fahrcockpit-signed-beta',request_id:'2026-11-07-signed-fahr',
@@ -35,7 +35,7 @@ test('release signing never uses shared Sanftwecker secrets',()=>{
 test('GitHub release workflow expressions must be complete and Actions pinned',()=>{
   const y=readFileSync(new URL('../.github/workflows/fahrcockpit-release-candidate.yml',import.meta.url),'utf8');
   const complete=[...y.matchAll(/\$\{\{[^}\n]*\}\}/g)].length;
-  assert.equal(complete,18,'Expected all eighteen GitHub expressions');
+  assert.equal(complete,19,'Expected all nineteen GitHub expressions');
   assert.doesNotMatch(y,/\$\{\{[^}\n]*\}(?!\})/,'Broken GitHub expression');
   const refs=[...y.matchAll(/\buses:\s*([^\n\s]+)/g)].map(x=>x[1]);
   assert.equal(refs.length,8);
@@ -639,4 +639,20 @@ test('v44 lifecycle beta is restricted to exact candidate and Google-only varian
   assert.throws(()=>validateSource(pinned,pinned+'\trefs/heads/main\n','google-sdk-only',44));
   for(const change of [{source_sha:'0'.repeat(40)},{request_id:'2026-11-30-fahrcockpit-v44-unreviewed'},{expected_version_code:45},{expected_version_code:43},{variant:'legacy'},{variant:'google-places-activated'},{variant:'google-osm-integrated'},{schema:1},{extra:true}])
     assert.throws(()=>validateRequest({...candidate,...change}));
+});
+
+
+test('v45 SDK beta pins exact source and version-scoped build tools',()=>{
+  const pinned='a107f830bf1250fada11969a0fe02bacd23272ca';
+  const candidate={schema:2,intent:'fahrcockpit-signed-beta',request_id:'2026-12-01-fahrcockpit-v45-navsdk-791',source_sha:pinned,expected_version_code:45,variant:'google-sdk-only'};
+  assert.equal(GOOGLE_V45_APPROVED_SHA,pinned);
+  assert.equal(GOOGLE_V45_SOURCE_REF,'refs/heads/fix/fahrcockpit-v45-navsdk-791');
+  assert.deepEqual(validateRequest(candidate),{sha:pinned,code:45,variant:'google-sdk-only'});
+  assert.equal(sourceRefFor('google-sdk-only',45),GOOGLE_V45_SOURCE_REF);
+  assert.doesNotThrow(()=>validateSource(pinned,pinned+'\t'+GOOGLE_V45_SOURCE_REF+'\n','google-sdk-only',45));
+  assert.throws(()=>validateSource(pinned,'0'.repeat(40)+'\t'+GOOGLE_V45_SOURCE_REF+'\n','google-sdk-only',45));
+  for(const change of [{source_sha:'0'.repeat(40)},{request_id:'unreviewed'},{expected_version_code:46},{expected_version_code:44},{variant:'legacy'},{variant:'google-places-activated'},{variant:'google-osm-integrated'},{schema:1},{extra:true}])
+    assert.throws(()=>validateRequest({...candidate,...change}));
+  const workflow=readFileSync(new URL('../.github/workflows/fahrcockpit-release-candidate.yml',import.meta.url),'utf8');
+  assert.ok(workflow.includes("gradle-version: ${{ needs.validate.outputs.version_code == '45' && '8.13' || '8.11.1' }}"));
 });
