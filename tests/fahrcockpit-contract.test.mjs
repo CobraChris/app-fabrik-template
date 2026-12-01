@@ -274,7 +274,7 @@ test('v20 SDK is not in the default signed variant and cannot route without expl
  assert.match(gradle,/if \(withGoogleNavSdk\) java\.srcDir 'src\/navsdk\/java'/);
  assert.match(gradle,/if \(withGoogleNavSdk\) \{/);
  assert.match(gradle,/System\.getenv\('FAHRCOCKPIT_NAV_SDK_KEY'\)/);
- assert.match(gradle,/navigation:7\.6\.1/);
+ assert.match(gradle,/navigation:7\.9\.1/);
  assert.match(gradle,/targetSdk withGoogleNavSdk \? 36 : 35/);
  assert.match(nav,/NavigationApi\.setApiKey\(apiKey\)/);
  assert.match(nav,/NavigationApi\.getNavigator\(host/);
@@ -524,8 +524,8 @@ test('v22 original App icon selects fixed Google 70/30 only with locally restric
  assert.match(selection,/Class\.forName\(IntegratedNavigationRules\.ENGINE_CLASS\)/);
  assert.match(main,/sdkCompiled\s*\?\s*IntegratedNavigationActivity\.class/);
  assert.match(main,/: SplitCockpitActivity\.class/);
- assert.match(gradle,/versionCode 44/);
- assert.match(gradle,/versionName '0\.9\.42-beta'/);
+ assert.match(gradle,/versionCode 45/);
+ assert.match(gradle,/versionName '0\.9\.43-beta'/);
 });
 
 test('v21 OSM turn guidance can be opened for safe manual field tests in a single fixed cockpit',()=>{
@@ -679,12 +679,12 @@ test('v21 Google SDK errors and transferred deep links never expose alternate ma
 test('v22 Google-only candidate preserves package and build identity',()=>{
  const gradle=read('app/build.gradle');
  assert.match(gradle,/applicationId 'com\.cobrachris\.fahrcockpit'/);
- assert.match(gradle,/versionCode 44/);
- assert.match(gradle,/versionName '0\.9\.42-beta'/);
+ assert.match(gradle,/versionCode 45/);
+ assert.match(gradle,/versionName '0\.9\.43-beta'/);
  assert.match(gradle,/if \(googleOnly && \(withOsmFallback \|\| visualPreview\)\)/);
  const ci=read('../../.github/workflows/fahrcockpit-navsdk-compile.yml');
  assert.match(ci,/-PwithGoogleNavSdk=true -PgoogleOnly=true/);
- assert.match(ci,/versionCode'\]==44/);
+ assert.match(ci,/versionCode'\]==45/);
  assert.doesNotMatch(ci,/pull_request_target/);
 });
 
@@ -732,8 +732,8 @@ test('v23 favorites and local address prediction retain v22 navigation without p
   const rules=java('DestinationMatchRules');
   const geo=java('AddressSuggestionResolver');
   const nav=read('app/src/navsdk/java/com/cobrachris/fahrcockpit/GoogleNavigationEngine.java');
-  assert.match(gradle,/versionCode 44/);
-  assert.match(gradle,/versionName '0\.9\.42-beta'/);
+  assert.match(gradle,/versionCode 45/);
+  assert.match(gradle,/versionName '0\.9\.43-beta'/);
   assert.match(gradle,/GOOGLE_PLACES_ACTIVATED', 'false'/);
   assert.match(gradle,/WITH_GOOGLE_PLACES/);
   assert.match(bridge,/if \(!BuildConfig\.GOOGLE_PLACES_ACTIVATED \|\| !BuildConfig\.WITH_GOOGLE_PLACES\)/);
@@ -845,8 +845,8 @@ test('v25 Saphe probe is opt-in and reads only the exact Android package name',(
   assert.match(ui,/Settings\.ACTION_NOTIFICATION_LISTENER_SETTINGS/);
   assert.match(ui,/engine\.startConfirmedRoute\(lat, lng, readable\)/);
   assert.match(manifest,/FahrCockpit Spotify &amp; Saphe-Test/);
-  assert.match(gradle,/versionCode 44/);
-  assert.match(gradle,/versionName '0\.9\.42-beta'/);
+  assert.match(gradle,/versionCode 45/);
+  assert.match(gradle,/versionName '0\.9\.43-beta'/);
   assert.match(gradle,/GOOGLE_PLACES_ACTIVATED', 'false'/);
 });
 
@@ -879,8 +879,8 @@ test('v28 Tankerkoenig map prices require explicit search and never start billab
   const engine=read('app/src/navsdk/java/com/cobrachris/fahrcockpit/GoogleNavigationEngine.java');
   const marker=read('app/src/navsdk/java/com/cobrachris/fahrcockpit/GoogleFuelPriceMarkers.java');
   const gradle=read('app/build.gradle');
-  assert.match(gradle,/versionCode 44/);
-  assert.match(gradle,/versionName '0\.9\.42-beta'/);
+  assert.match(gradle,/versionCode 45/);
+  assert.match(gradle,/versionName '0\.9\.43-beta'/);
   assert.match(fuel,/FuelMapSnapshot\.save\(this, stations, selectedFuelType\)/);
   assert.match(fuel,/FuelPriceFormat\.perLiter\(price\)/);
   assert.match(cache,/MAX_AGE_MS = 15 \* 60 \* 1000L/);
@@ -1008,8 +1008,8 @@ test('v31 Google voice defaults off and routine guidance haptics are omitted',()
 test('v33 neutral safety prototype retains Saphe events with visible timed map banner',()=>{
   const cockpit=java('IntegratedNavigationActivity');
   const gradle=read('app/build.gradle');
-  assert.match(gradle,/versionCode 44/);
-  assert.match(gradle,/versionName '0\.9\.42-beta'/);
+  assert.match(gradle,/versionCode 45/);
+  assert.match(gradle,/versionName '0\.9\.43-beta'/);
   assert.match(cockpit,/SAFETY_COOLDOWN_MS = 10000L/);
   assert.match(cockpit,/SapheDiagnosticSession\.lastSapheAt\(this\)/);
   assert.match(cockpit,/SapheNotificationProbe\.lastObservedAt\(this\)/);
@@ -1261,8 +1261,8 @@ test('v36 tank price requests share one persistent fail-closed limit with no aut
   const rules=java('FuelRateRules');
   const gradle=read('app/build.gradle');
   const ci=read('../../.github/workflows/fahrcockpit-navsdk-compile.yml');
-  assert.match(gradle,/versionCode 44/);
-  assert.match(gradle,/versionName '0\.9\.42-beta'/);
+  assert.match(gradle,/versionCode 45/);
+  assert.match(gradle,/versionName '0\.9\.43-beta'/);
   assert.match(ci,/feature\/fahrcockpit-v36-tankerkoenig-rate-guard/);
   assert.match(quick,/FuelRequestGate\.tryBegin\(host\)/);
   assert.match(full,/FuelRequestGate\.tryBegin\(this\)/);
@@ -1355,8 +1355,8 @@ test('v37 parking stores only the last local coordinate and uses walking Google 
   const store=java('ParkingLocationStore');
   const gradle=read('app/build.gradle');
   const manifest=read('app/src/main/AndroidManifest.xml');
-  assert.match(gradle,/versionCode 44/);
-  assert.match(gradle,/versionName '0\.9\.42-beta'/);
+  assert.match(gradle,/versionCode 45/);
+  assert.match(gradle,/versionName '0\.9\.43-beta'/);
   assert.match(cockpit,/parkingTrip\.start\(SystemClock\.elapsedRealtime\(\)\)/);
   assert.match(cockpit,/cockpitResumed = true/);
   assert.match(cockpit,/cockpitResumed = false/);
@@ -1412,8 +1412,8 @@ test('v38 landscape ETA replaces only bottom Google card, preserving all turn gu
   const google=read('app/src/navsdk/java/com/cobrachris/fahrcockpit/GoogleNavigationEngine.java');
   const gradle=read('app/build.gradle');
   const layout=java('IntegratedNavigationRules');
-  assert.match(gradle,/versionCode 44/);
-  assert.match(gradle,/versionName '0\.9\.42-beta'/);
+  assert.match(gradle,/versionCode 45/);
+  assert.match(gradle,/versionName '0\.9\.43-beta'/);
   assert.match(layout,/MAP_WEIGHT = 7/);
   assert.match(layout,/CONTROLS_WEIGHT = 3/);
   assert.match(cockpit,/landscapeCockpit = landscape/);
@@ -1471,7 +1471,7 @@ test('v39 fuel map is nearest-first and follows car using only local cached data
   assert.match(guard,/FuelRateRules\.remainingMillis/);
   assert.match(policy,/PROVIDER_APPROVED = false/);
   assert.match(ci,/feature\/fahrcockpit-v39-fuel-nearby-current-gps/);
-  assert.match(ci,/versionCode'\]==44/);
+  assert.match(ci,/versionCode'\]==45/);
 });
 
 
@@ -1518,7 +1518,7 @@ test('v40 route favorites are local, multi-route and manually refresh at most te
   assert.match(activity,/chooseDestination\(FuelRouteFavoritesStore\.Favorite fav\)/);
   assert.match(policy,/PROVIDER_APPROVED = false/);
   assert.match(ci,/feature\/fahrcockpit-v40-route-favorites/);
-  assert.match(ci,/versionCode'\]==44/);
+  assert.match(ci,/versionCode'\]==45/);
   // Always display the provider's 0.1-cent precision, including on route lists.
   const precision=java('FuelPriceFormat');
   assert.match(precision,/%.3f €\/l/);
@@ -1573,7 +1573,7 @@ test('v41 compact Saphe header uses verified GATT evidence and never infers gree
   assert.match(cockpit,/case DEVICE_OBSERVED_CONNECTED: color = 0xff29864b/);
   assert.match(policy,/PROVIDER_APPROVED = false/);
   assert.match(ci,/feature\/fahrcockpit-v41-compact-saphe-status/);
-  assert.match(ci,/versionCode'\]==44/);
+  assert.match(ci,/versionCode'\]==45/);
   const bluetooth=java('SapheBluetoothStatus');
   const manifest=read('app/src/main/AndroidManifest.xml');
   assert.match(manifest,/android\.permission\.BLUETOOTH_CONNECT/);
@@ -1663,7 +1663,7 @@ test('v43 compact cockpit preserves native navigation and essential controls',()
 test('v43 native compact header uses supported styling without losing guidance',()=>{
   const google=read('app/src/navsdk/java/com/cobrachris/fahrcockpit/GoogleNavigationEngine.java');
   const gradle=read('app/build.gradle');
-  assert.match(gradle,/navigation:7\.6\.1/);
+  assert.match(gradle,/navigation:7\.9\.1/);
   assert.match(google,/map\.onCreate\(saved\);\s*applyNavigationHeaderStyle\(host\.getResources\(\)\.getConfiguration\(\)\)/);
   const styling=google.slice(google.indexOf('private void applyNavigationHeaderStyle('),google.indexOf('@Override public void initializeAfterLocationPermission('));
   assert.match(styling,/Configuration\.ORIENTATION_LANDSCAPE/);
@@ -1688,4 +1688,14 @@ test('SDK teardown invalidates late callbacks before independent cleanup',()=>{
   assert.match(google,/private void cleanupSdk\(String operation, Runnable action\) \{\s*try \{ action.run\(\); \}\s*catch \(RuntimeException unavailable\)/);
   assert.match(google,/map\.getMapAsync\(googleMap -> \{\s*if \(closed \|\| map == null \|\| host\.isFinishing\(\) \|\| host\.isDestroyed\(\)\) return;/);
   assert.doesNotMatch(destroy,/setDestination\(|startGuidance\(/);
+});
+
+
+test('v45 targeted SDK update keeps Google-only gates and uses matching build tools',()=>{
+  const gradle=read('app/build.gradle');
+  assert.match(gradle,/navigation:7\.9\.1/);
+  assert.match(gradle,/desugar_jdk_libs_nio:2\.1\.5/);
+  assert.match(read('build.gradle'),/version '8\.13\.2'/);
+  assert.match(gradle,/versionCode 45/);
+  assert.match(gradle,/GOOGLE_PLACES_ACTIVATED', 'false'/);
 });
