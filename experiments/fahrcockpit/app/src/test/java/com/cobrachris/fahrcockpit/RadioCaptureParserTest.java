@@ -39,6 +39,15 @@ public class RadioCaptureParserTest {
         RadioCaptureParser.Result r=RadioCaptureParser.parse(new ByteArrayInputStream(b.toByteArray()));
         assertEquals(1,r.files);assertEquals(2,r.verified);assertFalse(r.report().contains("PRIVATE_RAW_TEXT"));
     }
+    @Test public void disconnectInvalidatesConfirmedChannel()throws Exception{
+        ByteArrayOutputStream b=new ByteArrayOutputStream();
+        b.write(capture(true));
+        DataOutputStream d=new DataOutputStream(b);
+        packet(d,true,6100,new byte[]{4,5,4,0,1,0,0x13});
+        packet(d,true,6200,new byte[]{2,1,0,12,0,8,0,0x40,0,0,0x11,0x0e,0,0x48,0x7c,0x4b,0});
+        RadioCaptureParser.Result r=RadioCaptureParser.parse(new ByteArrayInputStream(b.toByteArray()));
+        assertEquals(2,r.verified);assertEquals(1,r.candidates);
+    }
     @Test(expected=IOException.class) public void rejectsTruncatedRecord()throws Exception{
         byte[] b=capture(true);RadioCaptureParser.parse(new ByteArrayInputStream(java.util.Arrays.copyOf(b,b.length-1)));
     }
