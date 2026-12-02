@@ -676,7 +676,7 @@ test('v46 radio beta pins exact source and retains the version-scoped build and 
 
 
 test('v47 Android 17 stability beta pins exact source and isolates build toolchain',()=>{
-  const pinned='c619107436c82529b8703536abb1152caa07e382';
+  const pinned='ca3a43b56af94ec8ba2af80f6c10421cab98e979';
   const candidate={schema:2,intent:'fahrcockpit-signed-beta',request_id:'2026-12-02-fahrcockpit-v47-navsdk-810',source_sha:pinned,expected_version_code:47,variant:'google-sdk-only'};
   assert.equal(GOOGLE_V47_APPROVED_SHA,pinned);
   assert.equal(GOOGLE_V47_SOURCE_REF,'refs/heads/fix/fahrcockpit-v47-navsdk-810');
