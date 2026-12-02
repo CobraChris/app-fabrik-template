@@ -102,7 +102,7 @@ export const GOOGLE_V47_SOURCE_REF = 'refs/heads/fix/fahrcockpit-v47-navsdk-810'
 export const GOOGLE_V47_APPROVED_SHA = 'ca3a43b56af94ec8ba2af80f6c10421cab98e979';
 // v48 candidate: only after exact-source emulator, build/security checks and user approval.
 export const GOOGLE_V48_SOURCE_REF = 'refs/heads/fix/fahrcockpit-v48-radio-diagnosis-ux';
-export const GOOGLE_V48_APPROVED_SHA = '2b2b0dc17d8b0bf252c88e5275dbbc3f5445fef2';
+export const GOOGLE_V48_APPROVED_SHA = '92c8f07d1b0749594dcd1f3e9294b6f31288e1c5';
 
 export function validateRequest(r) {
   if (!r || Array.isArray(r) || typeof r !== 'object') throw Error('Not an object');
