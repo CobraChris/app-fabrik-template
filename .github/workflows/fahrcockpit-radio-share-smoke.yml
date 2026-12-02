@@ -27,7 +27,7 @@ jobs:
           set -euo pipefail
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           "$sdk" --channel=3 "platforms;android-37.0"
-          "$sdk" "platforms;android-35" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
+          "$sdk" "platforms;android-35" "build-tools;35.0.0" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
           test -c /dev/kvm
           sudo chmod a+rw /dev/kvm
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name radio-ci --package "system-images;android-35;google_apis;x86_64"
@@ -37,7 +37,7 @@ jobs:
         run: |
           set -euo pipefail
           gradle --no-daemon -p experiments/fahrcockpit -PwithGoogleNavSdk=true -PgoogleOnly=true :app:assembleDebug
-          gradle --no-daemon -p experiments/fahrcockpit/ci/radio-share-fixture assembleDebug
+          bash experiments/fahrcockpit/ci/radio-share-fixture/build-fixture.sh
       - name: Real share and persistence smoke test
         run: |
           set -euo pipefail
@@ -54,5 +54,5 @@ jobs:
           adb shell wm size 1080x1920
           adb shell wm density 320
           adb install -t experiments/fahrcockpit/app/build/outputs/apk/debug/app-debug.apk
-          adb install -t experiments/fahrcockpit/ci/radio-share-fixture/build/outputs/apk/debug/FahrCockpitRadioFixture-debug.apk
+          adb install -t experiments/fahrcockpit/ci/radio-share-fixture/build/sdk-fixture/fixture.apk
           python3 experiments/fahrcockpit/ci/test_radio_share.py
