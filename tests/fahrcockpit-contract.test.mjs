@@ -1713,3 +1713,16 @@ test('v46 radio keys are opt-in, foreground-only and do not change navigation pe
  assert.doesNotMatch(bridge,/requestAudioFocus\(|startForegroundService\(|BluetoothSocket|HttpURLConnection|AudioTrack|MediaPlayer/);
  assert.match(bridge,/MAX_LOG = 64/);
 });
+
+
+test('HCI import is explicit, bounded and local-only',()=>{
+ const ui=java('RadioCaptureImport'), parser=java('RadioCaptureParser');
+ assert.match(ui,/Intent\.ACTION_OPEN_DOCUMENT/);
+ assert.match(ui,/Intent\.EXTRA_LOCAL_ONLY,true/);
+ assert.match(ui,/openInputStream\(uri\)/);
+ assert.match(parser,/MAX_BYTES = 512L \* 1024 \* 1024/);
+ assert.match(parser,/MAX_EVENTS = 128/);
+ assert.match(parser,/link!=1002/);
+ assert.match(parser,/Kanal bestätigt/);
+ assert.doesNotMatch(ui+parser,/HttpURLConnection|takePersistableUriPermission|FileOutputStream|BluetoothSocket/);
+});
