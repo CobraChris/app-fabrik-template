@@ -224,7 +224,8 @@ public final class GoogleNavigationEngine implements NavigationEngine {
                 if (result == Navigator.RouteStatus.QUOTA_CHECK_FAILED) {
                     status.onGoogleFailure(
                         NavigationProviderPolicy.Failure.NAVIGATION_QUOTA_EXHAUSTED);
-                } else if (result == Navigator.RouteStatus.NETWORK_ERROR) {
+                } else if (result == Navigator.RouteStatus.NETWORK_ERROR
+                        || result == Navigator.RouteStatus.ROUTING_TIMEOUT) {
                     status.onGoogleFailure(
                         NavigationProviderPolicy.Failure.GOOGLE_SERVICE_UNAVAILABLE);
                 } else {

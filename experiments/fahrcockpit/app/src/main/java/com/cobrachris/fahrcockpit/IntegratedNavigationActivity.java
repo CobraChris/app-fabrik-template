@@ -63,6 +63,8 @@ public final class IntegratedNavigationActivity extends Activity {
     private static final int MENU_FUEL_ROUTES = 5108;
     private static final int MENU_STABILITY = 5109;
     private static final int MENU_RADIO_KEYS = 5110;
+    private static final int MENU_RADIO_CAPTURE = 5111;
+    private RadioCaptureImport radioCapture;
     private RadioKeyBridge radioKeys;
     private static final String STATE_TARGET = "target";
     private static final String STATE_SELECTED_DISPLAY = "selected_display";
@@ -165,6 +167,7 @@ public final class IntegratedNavigationActivity extends Activity {
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         radioKeys = new RadioKeyBridge(this);
+        radioCapture = new RadioCaptureImport(this);
         getWindow().setStatusBarColor(Ui.BG);
         getWindow().setNavigationBarColor(Ui.BG);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
@@ -266,6 +269,7 @@ public final class IntegratedNavigationActivity extends Activity {
                         runOnUiThread(() -> {
                             boolean wasActive = navigationGuidanceActive;
                             navigationGuidanceActive = active;
+                            CrashDiagnostics.observeNavigation(cockpitResumed && active);
                             if (!active) hideCompactEta();
                             if (active && !wasActive)
                                 parkingTrip.start(SystemClock.elapsedRealtime());
@@ -449,6 +453,7 @@ public final class IntegratedNavigationActivity extends Activity {
             options.getMenu().add(0, MENU_APP_UPDATE, 1, "App aktualisieren");
             options.getMenu().add(0, MENU_STABILITY, 8, "Absturzdiagnose");
             options.getMenu().add(0, MENU_RADIO_KEYS, 9, "Radiotastensteuerung (Beta)");
+            options.getMenu().add(0, MENU_RADIO_CAPTURE, 10, "Bluetooth-Radiotastendiagnose");
             options.getMenu().add(0, MENU_FUEL_SETTINGS, 2,
                 "Tankstellen-Einstellungen");
             options.getMenu().add(0, MENU_SAPHE_DIAGNOSIS, 3, "Saphe-Diagnose");
@@ -482,6 +487,9 @@ public final class IntegratedNavigationActivity extends Activity {
                             root.addView(cockpitPane, controlParams);
                         }
                         updatePaneArrow();
+                        return true;
+                    case MENU_RADIO_CAPTURE:
+                        if (radioCapture != null) radioCapture.show();
                         return true;
                     case MENU_RADIO_KEYS:
                         if (radioKeys != null) radioKeys.show();
@@ -1454,6 +1462,11 @@ public final class IntegratedNavigationActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == RadioCaptureImport.REQUEST) {
+            if (resultCode == RESULT_OK && data != null && radioCapture != null)
+                radioCapture.importDocument(data.getData());
+            return;
+        }
         if (requestCode != FUEL_PICK_REQUEST || resultCode != RESULT_OK || data == null)
             return;
         double lat = data.getDoubleExtra(FuelActivity.RESULT_LATITUDE, Double.NaN);
@@ -2341,6 +2354,7 @@ public final class IntegratedNavigationActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         cockpitResumed = true;
+        CrashDiagnostics.observeNavigation(navigationGuidanceActive);
         if (radioKeys != null) radioKeys.resume();
         invalidateSapheBluetoothObservation(); // Recheck after Saphe or permission UI.
         startSpeedUpdates();
@@ -2363,6 +2377,7 @@ public final class IntegratedNavigationActivity extends Activity {
         stopSpeedUpdates();
         if (radioKeys != null) radioKeys.pause();
         cockpitResumed = false;
+        CrashDiagnostics.observeNavigation(false);
         ++sapheBluetoothGeneration;
         if (engine != null) engine.onPause();
         super.onPause();
@@ -2378,6 +2393,8 @@ public final class IntegratedNavigationActivity extends Activity {
         super.onStop();
     }
     @Override protected void onDestroy() {
+        if (radioCapture != null) radioCapture.close();
+        CrashDiagnostics.observeNavigation(false);
         if (radioKeys != null) radioKeys.pause();
         ++sapheBluetoothGeneration;
         sapheBluetoothWorker.shutdownNow();
