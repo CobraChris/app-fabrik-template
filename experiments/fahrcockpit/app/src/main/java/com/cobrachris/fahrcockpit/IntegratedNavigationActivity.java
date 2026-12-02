@@ -266,6 +266,7 @@ public final class IntegratedNavigationActivity extends Activity {
                         runOnUiThread(() -> {
                             boolean wasActive = navigationGuidanceActive;
                             navigationGuidanceActive = active;
+                            CrashDiagnostics.observeNavigation(cockpitResumed && active);
                             if (!active) hideCompactEta();
                             if (active && !wasActive)
                                 parkingTrip.start(SystemClock.elapsedRealtime());
@@ -2341,6 +2342,7 @@ public final class IntegratedNavigationActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         cockpitResumed = true;
+        CrashDiagnostics.observeNavigation(navigationGuidanceActive);
         if (radioKeys != null) radioKeys.resume();
         invalidateSapheBluetoothObservation(); // Recheck after Saphe or permission UI.
         startSpeedUpdates();
@@ -2363,6 +2365,7 @@ public final class IntegratedNavigationActivity extends Activity {
         stopSpeedUpdates();
         if (radioKeys != null) radioKeys.pause();
         cockpitResumed = false;
+        CrashDiagnostics.observeNavigation(false);
         ++sapheBluetoothGeneration;
         if (engine != null) engine.onPause();
         super.onPause();
@@ -2378,6 +2381,7 @@ public final class IntegratedNavigationActivity extends Activity {
         super.onStop();
     }
     @Override protected void onDestroy() {
+        CrashDiagnostics.observeNavigation(false);
         if (radioKeys != null) radioKeys.pause();
         ++sapheBluetoothGeneration;
         sapheBluetoothWorker.shutdownNow();

@@ -30,7 +30,7 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
         with:
-          gradle-version: '8.13'
+          gradle-version: '9.4.1'
       - name: Gradle Unit-Tests, Lint und Debug-APK
         run: gradle --no-daemon -p experiments/fahrcockpit :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
       - name: Debug-APK als CI-Artefakt (nicht fuer Updates)

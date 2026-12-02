@@ -20,7 +20,21 @@ import java.util.concurrent.atomic.AtomicBoolean;
 final class CrashDiagnostics {
     private static final String FILE = "last-java-crash.txt";
     private static final AtomicBoolean recording = new AtomicBoolean();
+    private static final NavigationSoak SOAK = new NavigationSoak();
+    private static final long PROCESS_START = android.os.SystemClock.elapsedRealtime();
     private CrashDiagnostics() {}
+
+    static void observeNavigation(boolean foregroundGuidance) {
+        SOAK.observe(foregroundGuidance, android.os.SystemClock.elapsedRealtime());
+    }
+
+    private static String timing() {
+        long now = android.os.SystemClock.elapsedRealtime();
+        return "Prozesslaufzeit: " + Math.max(0L, now - PROCESS_START) / 1000L
+            + " s | längste sichtbare aktive Führung (Status): "
+            + SOAK.longest(now) / 1000L + " s"
+            + " | aktuelle Phase: " + SOAK.current(now) / 1000L + " s\n";
+    }
 
     static void install(Context context) {
         final Context app = context.getApplicationContext();
@@ -36,7 +50,7 @@ final class CrashDiagnostics {
                     try {
                         out = file.startWrite();
                         String record = "Version " + BuildConfig.VERSION_CODE + "\n"
-                            + new Date() + "\n" + CrashSummary.format(failure);
+                            + new Date() + "\n" + timing() + CrashSummary.format(failure);
                         out.write(record.getBytes(StandardCharsets.UTF_8));
                         file.finishWrite(out);
                     } catch (Exception unavailable) {
@@ -85,6 +99,8 @@ final class CrashDiagnostics {
         } catch (RuntimeException unavailable) {
             out.append("Android-Beendigungsdaten nicht verfügbar.\n");
         }
+        out.append("\nLaufzeitindikator (aktueller Prozess; kein ANR-Nachweis):\n")
+            .append(timing());
         out.append("\nLetzter lokaler Java-Absturz (ab v42):\n");
         try {
             AtomicFile file = new AtomicFile(new File(app.getFilesDir(), FILE));
