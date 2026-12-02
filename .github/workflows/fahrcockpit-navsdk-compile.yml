@@ -37,7 +37,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37"
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --channel=3 "platforms;android-37.0"
+          test -s "${ANDROID_HOME}/platforms/android-37.0/android.jar"
       - name: Bestehendes v19-Releasezertifikat fuer Android-API-Key ermitteln
         shell: bash
         env:
