@@ -52,10 +52,11 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
-          gradle-version: ${{ (needs.validate.outputs.version_code == '45' || needs.validate.outputs.version_code == '46') && '8.13' || '8.11.1' }}
+          gradle-version: ${{ needs.validate.outputs.version_code == '47' && '9.4.1' || ((needs.validate.outputs.version_code == '45' || needs.validate.outputs.version_code == '46') && '8.13' || '8.11.1') }}
       - name: Build and test exact approved feature variant without secrets
         env:
           VARIANT: ${{ needs.validate.outputs.variant }}
+          CODE: ${{ needs.validate.outputs.version_code }}
           FAHRCOCKPIT_NAV_SDK_KEY: ''
         run: |
           set -euo pipefail
@@ -66,8 +67,12 @@ jobs:
             gradle --no-daemon -p experiments/fahrcockpit \
               :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
           elif [ "$VARIANT" = 'google-sdk-only' ]; then
-            # SDK 7.6.1 requires Android API 36. Runner images can change.
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36"
+            # SDK 8.1.0 uses API 37; older pinned candidates use API 36.
+            if [ "$CODE" = 47 ]; then
+              "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37"
+            else
+              "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36"
+            fi
             gradle --no-daemon -p experiments/fahrcockpit \
               -PwithGoogleNavSdk=true -PgoogleOnly=true \
               :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
