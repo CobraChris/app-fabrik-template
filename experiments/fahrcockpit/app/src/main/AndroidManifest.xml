@@ -66,6 +66,18 @@
         <activity android:name=".FuelActivity" android:exported="false" />
         <activity android:name=".FuelRouteFavoritesActivity" android:exported="false" />
         <activity android:name=".UpdateActivity" android:exported="false" />
+        <!-- Deliberate user-selected Android bugreport/ZIP share. No general file or text handler. -->
+        <activity android:name=".RadioDiagnosisActivity" android:exported="true"
+            android:label="FahrCockpit Diagnose" android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/vnd.android.bugreport" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+            </intent-filter>
+        </activity>
         <!-- Expose only an APK in the private updates/ cache to the system installer. -->
         <provider
             android:name="androidx.core.content.FileProvider"

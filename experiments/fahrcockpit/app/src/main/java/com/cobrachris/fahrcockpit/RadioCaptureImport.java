@@ -1,68 +1,68 @@
 package com.cobrachris.fahrcockpit;
 
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.content.ClipData;
-import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.net.Uri;
-import android.provider.Settings;
-import android.widget.Toast;
+import android.os.Process;
 import java.io.InputStream;
+import java.util.concurrent.atomic.AtomicBoolean;
 
-/** User-selected document, no persistent grant, no uploads or raw file copies. */
+/** Only filtered bounded output survives; no raw document copy, network or retained URI grant. */
 final class RadioCaptureImport {
     static final int REQUEST = 423;
-    private final Activity host;
-    private Thread worker;
-    private boolean closed;
-    RadioCaptureImport(Activity host) {this.host=host;}
-    void show() {
-        new AlertDialog.Builder(host).setTitle("Bluetooth-Radiotastendiagnose")
-            .setMessage("Nur im Stand: Radiotasten-Beta deaktivieren. In Android-Entwickleroptionen Bluetooth-HCI-Snoop-Protokoll vollständig aktivieren. Bluetooth aus/an, nur Mercedes verbinden und Spotify starten. Vor/Zurück kurz und jeweils 5 Sekunden halten, dazwischen 3 Sekunden warten. Android-Fehlerbericht (vollständig) erstellen und lokal speichern. Danach HCI-Aufzeichnung wieder ausschalten und Bluetooth aus/an.\n\nZIP oder btsnoop_hci.log hier auswählen. Nur passende Tastenereignisse werden lokal ausgewertet; vollständiger Fehlerbericht bleibt auf dem Gerät. Nicht jeder Samsung-Fehlerbericht enthält einen vollständigen H4-Mitschnitt.")
-            .setPositiveButton("Datei importieren",(d,w)->pick())
-            .setNeutralButton("Entwickleroptionen",(d,w)->{
-                try {host.startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));}
-                catch(RuntimeException ignored){Toast.makeText(host,"Entwickleroptionen in Einstellungen öffnen.",Toast.LENGTH_LONG).show();}
-            })
-            .setNegativeButton("Schließen",null).show();
+    private static final String PREFS = "radio_diagnosis_v2";
+    private static final AtomicBoolean BUSY = new AtomicBoolean();
+    private static final int MAX_REPORT = 32768;
+    private RadioCaptureImport() {}
+    static boolean busy(){return BUSY.get();}
+    private static SharedPreferences prefs(Context c){return c.getSharedPreferences(PREFS,Context.MODE_PRIVATE);}
+    static String last(Context c){return prefs(c).getString("filtered","");}
+    static String status(Context c){
+        if(busy())return "Lokale Auswertung läuft …";
+        String s=prefs(c).getString("status","Noch keine Auswertung gespeichert.");
+        return "running".equals(s)?"Auswertung unterbrochen. Letztes Ergebnis bleibt erhalten.":s;
     }
-    private void pick() {
-        try {
-            Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                .setType("*/*").putExtra(Intent.EXTRA_LOCAL_ONLY,true)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            host.startActivityForResult(i,REQUEST);
-        } catch(RuntimeException unavailable) {
-            Toast.makeText(host,"Dateiauswahl nicht verfügbar.",Toast.LENGTH_LONG).show();
-        }
+    static void clear(Context c){
+        if(!busy())prefs(c).edit().clear().apply();
     }
-    void importDocument(Uri uri) {
-        if(closed||uri==null||!"content".equals(uri.getScheme()))return;
-        if(worker!=null){Toast.makeText(host,"Auswertung läuft bereits.",Toast.LENGTH_SHORT).show();return;}
-        Toast.makeText(host,"Lokale Auswertung gestartet.",Toast.LENGTH_SHORT).show();
-        worker=new Thread(()->{
-            String report;
-            try(InputStream in=host.getContentResolver().openInputStream(uri)) {
-                if(in==null)throw new java.io.IOException();
-                RadioCaptureParser.Result result=RadioCaptureParser.parse(in);
-                report=result.report();
-                if(result.files==0)report+="Kein unterstütztes H4-BTSnoop-Log gefunden. Vollständigen Android-Fehlerbericht prüfen.";
-            } catch(Exception failure) {
-                report="Auswertung nicht möglich: Datei unlesbar, Format nicht unterstützt, beschädigt oder Größen-/Zeitgrenze erreicht. Kein vollständiger Fehlerbericht kopiert.";
-            }
-            final String result=report;
-            host.runOnUiThread(()->{
-                worker=null;
-                if(closed||host.isFinishing()||host.isDestroyed())return;
-                new AlertDialog.Builder(host).setTitle("Gefilterte Radiotasten-Diagnose")
-                    .setMessage(result).setPositiveButton("Diagnose kopieren",(d,w)->{
-                        ClipboardManager c=host.getSystemService(ClipboardManager.class);
-                        if(c!=null)c.setPrimaryClip(ClipData.newPlainText("Radiotasten",result));
-                    }).setNegativeButton("Schließen",null).show();
-            });
-        },"fahrcockpit-hci-import");
-        worker.start();
+    static void pick(Activity host){
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("*/*").putExtra(Intent.EXTRA_LOCAL_ONLY,true)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        host.startActivityForResult(i,REQUEST);
     }
-    void close(){closed=true;if(worker!=null)worker.interrupt();}
+    static boolean permitted(Context c,Uri uri){
+        return uri!=null && "content".equals(uri.getScheme()) && uri.getAuthority()!=null
+            && !uri.getAuthority().startsWith(c.getPackageName())
+            && c.checkUriPermission(uri,Process.myPid(),Process.myUid(),Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                ==PackageManager.PERMISSION_GRANTED;
+    }
+    static boolean start(Context context,Uri uri){
+        final Context app=context.getApplicationContext();
+        if(!permitted(app,uri)||!BUSY.compareAndSet(false,true))return false;
+        new Thread(()->{
+            SharedPreferences p=prefs(app);
+            try {
+                if(!p.edit().putString("status","running").commit())return;
+                try(InputStream in=app.getContentResolver().openInputStream(uri)){
+                    if(in==null)throw new java.io.IOException();
+                    RadioCaptureParser.Result result=RadioCaptureParser.parse(in);
+                    String report=result.report();
+                    if(result.files==0)report+="Kein unterstütztes H4-BTSnoop-Log enthalten.\n";
+                    if(report.length()>MAX_REPORT)throw new java.io.IOException("limit");
+                    String summary=result.files==0?"Kein unterstützter Bluetooth-Mitschnitt im Bericht."
+                        :(result.events.isEmpty()?"Bericht geprüft: keine passenden Tastenereignisse.":"Auswertung fertig und lokal gespeichert.");
+                    // Commit before UI declares success. Previous result retained on failed imports.
+                    if(!p.edit().putString("filtered",report).putString("status",summary).commit())
+                        p.edit().putString("status","Speichern fehlgeschlagen.").apply();
+                }
+            } catch(Exception failure){
+                p.edit().putString("status","Import nicht möglich: keine Lesefreigabe, ungültiges Format oder Größen-/Zeitgrenze. Vorheriges Ergebnis bleibt erhalten.").commit();
+            } finally {BUSY.set(false);}
+        },"fahrcockpit-radio-import").start();
+        return true;
+    }
 }
