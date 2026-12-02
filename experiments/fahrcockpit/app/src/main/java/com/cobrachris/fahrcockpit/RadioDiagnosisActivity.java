@@ -19,7 +19,7 @@ import android.widget.Toast;
 /** Dedicated screen; Android share never opens navigation or restarts routing. */
 public final class RadioDiagnosisActivity extends Activity {
     private final Handler handler=new Handler(Looper.getMainLooper());
-    private TextView status, result;
+    private TextView status, result, systemStatus;
     private Button copy, clear;
     private boolean visible;
     private final Runnable refresh=new Runnable(){
@@ -39,6 +39,16 @@ public final class RadioDiagnosisActivity extends Activity {
         scroll.addView(root);setContentView(scroll);
         text(root,"Radiotastendiagnose",24);
         text(root,"Nur im stehenden Auto. Keine Rohdaten werden kopiert oder hochgeladen.",14);
+        text(root,"Bericht übernehmen",18);
+        systemStatus=text(root,"",14);
+        button(root,"Fertigen Fehlerbericht öffnen",()->systemStatus.setText(RadioBugreportAction.open()));
+        status=text(root,"",15);
+        copy=button(root,"Letzte Diagnose kopieren",()->{
+            String report=RadioCaptureImport.last(this);
+            if(report.isEmpty())return;
+            ClipboardManager c=getSystemService(ClipboardManager.class);
+            if(c!=null){c.setPrimaryClip(ClipData.newPlainText("Radiotasten",report));toast("Gefilterte Diagnose kopiert.");}
+        });
         text(root,"1 · Aufzeichnung vorbereiten",18);
         text(root,"Radiotasten-Beta aus. Entwickleroptionen → Netzwerke → Bluetooth → Bluetooth HCI-Snoop-Protokoll aktivieren → vollständig. Bluetooth aus/an, Mercedes verbinden, Spotify starten.",15);
         button(root,"Entwickleroptionen öffnen",()->{
@@ -48,24 +58,12 @@ public final class RadioDiagnosisActivity extends Activity {
         text(root,"2 · Tasten testen",18);
         text(root,"Vor und zurück jeweils kurz drücken und 5 Sekunden halten, jeweils 3 Sekunden Abstand. In Entwickleroptionen → Fehlerbericht → Vollständiger Bericht → Melden.",15);
         text(root,"3 · Bericht übernehmen",18);
-        text(root,"Fertigen Bericht hier öffnen oder auf Android-Meldung tippen → Teilen → FahrCockpit Diagnose. Keine ZIP-Suche oder Zwischenspeicherung nötig.",15);
-        button(root,"Fertigen Fehlerbericht öffnen",()->new AlertDialog.Builder(this)
-            .setTitle("Android-Fehlerbericht öffnen?")
-            .setMessage("Nur jetzt den fertigen Bericht aus der vorhandenen Shell-Benachrichtigung suchen. Keine anderen Meldungstexte werden gelesen.")
-            .setPositiveButton("Öffnen",(d,w)->new AlertDialog.Builder(this).setMessage(RadioBugreportAction.open()).setPositiveButton("OK",null).show())
-            .setNegativeButton("Abbrechen",null).show());
+        text(root,"Oben auf „Fertigen Fehlerbericht öffnen“ tippen. Im Teilen-Menü „FahrCockpit Diagnose“ wählen. Falls Android das direkte Öffnen nicht zulässt: auf die fertige Systemmeldung tippen und direkt FahrCockpit wählen. Keine ZIP-Suche nötig.",15);
         button(root,"Vorhandene Datei auswählen (optional)",()->{
             try{RadioCaptureImport.pick(this);}
             catch(RuntimeException e){toast("Dateiauswahl nicht verfügbar.");}
         });
         text(root,"Letzte lokale Auswertung",18);
-        status=text(root,"",15);
-        copy=button(root,"Diagnose kopieren",()->{
-            String report=RadioCaptureImport.last(this);
-            if(report.isEmpty())return;
-            ClipboardManager c=getSystemService(ClipboardManager.class);
-            if(c!=null){c.setPrimaryClip(ClipData.newPlainText("Radiotasten",report));toast("Gefilterte Diagnose kopiert.");}
-        });
         clear=button(root,"Gespeicherte Diagnose löschen",()->new AlertDialog.Builder(this)
             .setMessage("Nur das lokale gefilterte Ergebnis löschen?")
             .setPositiveButton("Löschen",(d,w)->{RadioCaptureImport.clear(this);render();})
@@ -108,7 +106,7 @@ public final class RadioDiagnosisActivity extends Activity {
         String report=RadioCaptureImport.last(this);
         status.setText(RadioCaptureImport.status(this));
         result.setText(report.isEmpty()?"Noch kein Ergebnis.":report);
-        copy.setEnabled(!report.isEmpty());
+        copy.setEnabled(!report.isEmpty()&&!RadioCaptureImport.busy());
         clear.setEnabled(!report.isEmpty()&&!RadioCaptureImport.busy());
     }
 }

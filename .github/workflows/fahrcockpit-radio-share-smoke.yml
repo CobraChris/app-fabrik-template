@@ -1,0 +1,58 @@
+name: 'FahrCockpit: Radiodiagnose Android-Emulator'
+on:
+  push:
+    branches: [fix/fahrcockpit-v48-radio-diagnosis-ux]
+    paths:
+      - 'experiments/fahrcockpit/**'
+      - '.github/workflows/fahrcockpit-radio-share-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  radio-share:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: '9.4.1'
+      - name: SDK and emulator (no credentials or billing)
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$sdk" --channel=3 "platforms;android-37.0"
+          "$sdk" "platforms;android-35" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name radio-ci --package "system-images;android-35;google_apis;x86_64"
+      - name: Build exact-source debug APK and isolated fixture APK
+        env:
+          FAHRCOCKPIT_NAV_SDK_KEY: ''
+        run: |
+          set -euo pipefail
+          gradle --no-daemon -p experiments/fahrcockpit -PwithGoogleNavSdk=true -PgoogleOnly=true :app:assembleDebug
+          gradle --no-daemon -p experiments/fahrcockpit/ci/radio-share-fixture assembleDebug
+      - name: Real share and persistence smoke test
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/emulator/emulator" -avd radio-ci -no-window -noaudio -no-boot-anim -no-snapshot -wipe-data -gpu swiftshader_indirect > "$RUNNER_TEMP/radio-emulator.log" 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          timeout 300 adb wait-for-device
+          ready=0
+          for i in $(seq 1 120); do
+            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then ready=1; break; fi
+            sleep 3
+          done
+          test "$ready" = 1
+          adb shell input keyevent 82
+          adb shell wm size 1080x1920
+          adb shell wm density 320
+          adb install -t experiments/fahrcockpit/app/build/outputs/apk/debug/app-debug.apk
+          adb install -t experiments/fahrcockpit/ci/radio-share-fixture/build/outputs/apk/debug/FahrCockpitRadioFixture-debug.apk
+          python3 experiments/fahrcockpit/ci/test_radio_share.py

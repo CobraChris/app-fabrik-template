@@ -53,8 +53,12 @@ final class RadioCaptureImport {
                     String report=result.report();
                     if(result.files==0)report+="Kein unterstütztes H4-BTSnoop-Log enthalten.\n";
                     if(report.length()>MAX_REPORT)throw new java.io.IOException("limit");
-                    String summary=result.files==0?"Kein unterstützter Bluetooth-Mitschnitt im Bericht."
-                        :(result.events.isEmpty()?"Bericht geprüft: keine passenden Tastenereignisse.":"Auswertung fertig und lokal gespeichert.");
+                    if(result.files==0){
+                        p.edit().putString("status","Kein unterstützter Bluetooth-Mitschnitt im Bericht. Vorheriges Ergebnis bleibt erhalten.").commit();
+                        return;
+                    }
+                    String summary=result.events.isEmpty()?"Bericht geprüft: keine passenden Tastenereignisse."
+                        :"Auswertung fertig und lokal gespeichert.";
                     // Commit before UI declares success. Previous result retained on failed imports.
                     if(!p.edit().putString("filtered",report).putString("status",summary).commit())
                         p.edit().putString("status","Speichern fehlgeschlagen.").apply();
