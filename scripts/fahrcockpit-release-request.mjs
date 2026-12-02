@@ -99,7 +99,7 @@ export const GOOGLE_V46_SOURCE_REF = 'refs/heads/feature/fahrcockpit-v46-radio-k
 export const GOOGLE_V46_APPROVED_SHA = '404f0c17e0bca4b6e89e65df41326bf8932e272d';
 // v47 candidate: merge only after exact-source CI and explicit user approval.
 export const GOOGLE_V47_SOURCE_REF = 'refs/heads/fix/fahrcockpit-v47-navsdk-810';
-export const GOOGLE_V47_APPROVED_SHA = '8041b5caac8b09425766d7e8a6310355c42bea0e';
+export const GOOGLE_V47_APPROVED_SHA = 'c619107436c82529b8703536abb1152caa07e382';
 
 export function validateRequest(r) {
   if (!r || Array.isArray(r) || typeof r !== 'object') throw Error('Not an object');

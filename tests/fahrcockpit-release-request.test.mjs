@@ -676,7 +676,7 @@ test('v46 radio beta pins exact source and retains the version-scoped build and 
 
 
 test('v47 Android 17 stability beta pins exact source and isolates build toolchain',()=>{
-  const pinned='8041b5caac8b09425766d7e8a6310355c42bea0e';
+  const pinned='c619107436c82529b8703536abb1152caa07e382';
   const candidate={schema:2,intent:'fahrcockpit-signed-beta',request_id:'2026-12-02-fahrcockpit-v47-navsdk-810',source_sha:pinned,expected_version_code:47,variant:'google-sdk-only'};
   assert.equal(GOOGLE_V47_APPROVED_SHA,pinned);
   assert.equal(GOOGLE_V47_SOURCE_REF,'refs/heads/fix/fahrcockpit-v47-navsdk-810');
@@ -689,5 +689,5 @@ test('v47 Android 17 stability beta pins exact source and isolates build toolcha
     assert.throws(()=>validateRequest({...candidate,...change}));
   const workflow=readFileSync(new URL('../.github/workflows/fahrcockpit-release-candidate.yml',import.meta.url),'utf8');
   assert.ok(workflow.includes("gradle-version: ${{ needs.validate.outputs.version_code == '47' && '9.4.1' || ((needs.validate.outputs.version_code == '45' || needs.validate.outputs.version_code == '46') && '8.13' || '8.11.1') }}"));
-  assert.match(workflow,/if \[ "\$CODE" = 47 \]; then\s*"\$ANDROID_HOME\/cmdline-tools\/latest\/bin\/sdkmanager" "platforms;android-37"/);
+  assert.match(workflow,/if \[ "\$CODE" = 47 \]; then\s*"\$ANDROID_HOME\/cmdline-tools\/latest\/bin\/sdkmanager" --channel=3 "platforms;android-37\.0"/);
 });

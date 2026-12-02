@@ -69,7 +69,8 @@ jobs:
           elif [ "$VARIANT" = 'google-sdk-only' ]; then
             # SDK 8.1.0 uses API 37; older pinned candidates use API 36.
             if [ "$CODE" = 47 ]; then
-              "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37"
+              "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --channel=3 "platforms;android-37.0"
+              test -s "$ANDROID_HOME/platforms/android-37.0/android.jar"
             else
               "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36"
             fi
