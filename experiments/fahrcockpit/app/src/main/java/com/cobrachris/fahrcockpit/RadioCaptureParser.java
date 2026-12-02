@@ -102,6 +102,15 @@ final class RadioCaptureParser {
             in.readFully(frame,0,included);
             if(first<0)first=ts;
             boolean rx=(flags&1)!=0;
+            // An HCI handle can be reused after disconnect. Never carry a
+            // confirmed L2CAP channel into a subsequent connection.
+            if(rx && included>=7 && frame[0]==4 && u(frame[1])==5
+                    && u(frame[2])==4 && frame[3]==0) {
+                int disconnected=le(frame,4)&0xfff;
+                incomingControl.keySet().removeIf(k -> (k>>>16)==disconnected);
+                pending.keySet().removeIf(k -> (k>>>9)==disconnected);
+                continue;
+            }
             // Only complete, non-broadcast ACL payloads. Continuations not interpreted.
             if(included<9 || frame[0]!=2 || original!=included)continue;
             int hdr=le(frame,1), handle=hdr&0xfff, pb=(hdr>>12)&3;
