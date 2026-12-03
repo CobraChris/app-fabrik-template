@@ -694,7 +694,7 @@ test('v47 Android 17 stability beta pins exact source and isolates build toolcha
 
 
 test('v48 radio diagnosis UX pins exact source and retains API37-only build tools',()=>{
-  const pinned='03a642af90042dbdc9797eaf948dee7dd8d3c7cd';
+  const pinned='c427e64a113076c48d2c40883cb3a3e2663ffc4b';
   const candidate={schema:2,intent:'fahrcockpit-signed-beta',request_id:'2026-12-02-fahrcockpit-v48-radio-diagnosis-ux',source_sha:pinned,expected_version_code:48,variant:'google-sdk-only'};
   assert.equal(GOOGLE_V48_APPROVED_SHA,pinned);
   assert.equal(GOOGLE_V48_SOURCE_REF,'refs/heads/fix/fahrcockpit-v48-radio-diagnosis-ux');
