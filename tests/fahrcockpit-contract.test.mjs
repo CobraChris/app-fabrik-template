@@ -1683,6 +1683,7 @@ test('SDK teardown invalidates late callbacks before independent cleanup',()=>{
   assert.match(destroy,/if \(closed\) return;[\s\S]*closed = true;[\s\S]*\+\+fuelMarkerGeneration;[\s\S]*\+\+routeGeneration;[\s\S]*cleanupSdk\("progress listener"/);
   assert.match(destroy,/cleanupSdk\("arrival listener"/);
   assert.match(destroy,/cleanupSdk\("fuel markers"/);
+ assert.match(destroy,/if \(activityFinishing\) RouteRecoveryStore\.clear\(host\);/);
   assert.match(destroy,/if \(activityFinishing && navigator != null\) \{\s*cleanupSdk\("stop guidance", navigator::stopGuidance\);\s*cleanupSdk\("clear destinations", navigator::clearDestinations\);/);
   assert.match(destroy,/cleanupSdk\("navigation view", map::onDestroy\);\s*map = null;\s*navigator = null;/);
   assert.match(google,/private void cleanupSdk\(String operation, Runnable action\) \{\s*try \{ action.run\(\); \}\s*catch \(RuntimeException unavailable\)/);
@@ -1763,3 +1764,21 @@ test('v48 shares Android bugreports locally and retains filtered output across a
  assert.match(ui,/RadioBugreportAction.open\(\)/);
  assert.doesNotMatch(ui+share+importer+action,/HttpURLConnection|takePersistableUriPermission|FileOutputStream|Notification.EXTRA_TEXT|Notification.EXTRA_TITLE|Intent.EXTRA_TEXT/);
 });
+
+test('crash recovery is destination-only and never triggers paid routing',()=>{
+ const cockpit=java('IntegratedNavigationActivity'), store=java('RouteRecoveryStore');
+ const offer=cockpit.slice(cockpit.indexOf('private void showRecoveryOffer()'),cockpit.indexOf('private void resolveAndStartRoute()'));
+ assert.match(offer,/applyDestinationSuggestion\(entry.label,entry.target\)/);
+ assert.match(offer,/dismissRecoveryOffer\(\)/);
+ assert.doesNotMatch(offer,/resolveAndStartRoute\(|startConfirmedRoute\(|startActivity\(|setDestination\(|startGuidance\(/);
+ assert.match(store,/Context.MODE_PRIVATE/);
+ assert.match(store,/getHistoricalProcessExitReasons\(c.getPackageName\(\),pid,4\)/);
+ assert.match(store,/REASON_CRASH_NATIVE/);
+ assert.match(store,/RouteRecoveryRules.eligible\(/);
+ assert.doesNotMatch(store,/HttpURLConnection|startService\(|startActivity\(|setDestination\(|startGuidance\(/);
+ const trace=java('SdkEventTrace');
+ assert.match(trace,/CAPACITY=24/);
+ assert.match(trace,/enum Event/);
+ assert.doesNotMatch(trace,/HttpURLConnection|FileOutputStream|Throwable/);
+});
+

@@ -44,7 +44,7 @@ jobs:
         run: |
           set -euo pipefail
           "$ANDROID_HOME/emulator/emulator" -avd radio-ci -no-window -noaudio -no-boot-anim -no-snapshot -wipe-data -gpu swiftshader_indirect > "$RUNNER_TEMP/radio-emulator.log" 2>&1 &
-          trap 'adb emu kill || true' EXIT
+          trap 'code=$?; if [ "$code" -ne 0 ]; then tail -n 100 "$RUNNER_TEMP/radio-emulator.log" || true; adb devices -l || true; fi; adb emu kill || true; exit "$code"' EXIT
           timeout 300 adb wait-for-device
           ready=0
           for i in $(seq 1 120); do
