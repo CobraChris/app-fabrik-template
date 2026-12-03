@@ -26,7 +26,7 @@ public final class FixtureProvider extends ContentProvider {
                 ByteArrayOutputStream bytes=new ByteArrayOutputStream();DataOutputStream d=new DataOutputStream(bytes);
                 d.writeBytes("btsnoop");d.writeByte(0);d.writeInt(1);d.writeInt(1002);
                 packet(d,false,0,new byte[]{2,1,0,12,0,8,0,1,0,2,1,4,0,0x17,0,0x40,0});
-                packet(d,true,1,new byte[]{2,1,0,16,0,12,0,1,0,3,1,8,0,0x41,0,0x40,0,0,0,0});
+                packet(d,true,1,new byte[]{2,1,0,16,0,12,0,1,0,3,1,8,0,0x41,0,0x40,0,0,0,0,0});
                 packet(d,true,100,new byte[]{2,1,0,12,0,8,0,0x40,0,0,0x11,0x0e,0,0x48,0x7c,0x49,0});
                 packet(d,true,5100,new byte[]{2,1,0,12,0,8,0,0x40,0,0x10,0x11,0x0e,0,0x48,0x7c,(byte)0xc9,0});
                 zip.write(bytes.toByteArray());zip.closeEntry();
@@ -35,6 +35,11 @@ public final class FixtureProvider extends ContentProvider {
         }catch(IOException e){throw new FileNotFoundException("synthetic fixture unavailable");}
     }
     private static void packet(DataOutputStream d,boolean rx,long ms,byte[] p)throws IOException{
+        // Fail on malformed synthetic H4 ACL/L2CAP lengths instead of
+        // accidentally testing an unconfirmed channel with valid-looking keys.
+        if(p.length<9 || p[0]!=2 || ((p[3]&255)|((p[4]&255)<<8))!=p.length-5
+                || ((p[5]&255)|((p[6]&255)<<8))!=p.length-9)
+            throw new IOException("invalid synthetic ACL fixture");
         d.writeInt(p.length);d.writeInt(p.length);d.writeInt(rx?1:0);d.writeInt(0);d.writeLong(ms*1000);d.write(p);
     }
 }

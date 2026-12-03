@@ -53,7 +53,11 @@ while time.monotonic()<until:
     time.sleep(1)
 else: raise AssertionError("filtered report not committed")
 assert "FAST_FORWARD | DOWN" in report
-assert "Kanal bestätigt: 2" in report
+# Parse SharedPreferences XML rather than rely on serializer escaping.
+filtered=ET.fromstring(report).find("./string[@name='filtered']")
+assert filtered is not None and filtered.text, "missing stored filtered result"
+assert "Kanal bestätigt: 2 | nur AVRCP-Signatur (unbestätigt): 0" in filtered.text, filtered.text
+assert filtered.text.count("AVCTP-Kanal bestätigt")==2, filtered.text
 assert "SYNTHETIC_PRIVATE_MARKER" not in report
 assert "content://" not in report
 adb("shell","am","force-stop",PKG)
