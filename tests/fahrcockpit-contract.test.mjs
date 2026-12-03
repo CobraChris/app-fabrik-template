@@ -1683,6 +1683,7 @@ test('SDK teardown invalidates late callbacks before independent cleanup',()=>{
   assert.match(destroy,/if \(closed\) return;[\s\S]*closed = true;[\s\S]*\+\+fuelMarkerGeneration;[\s\S]*\+\+routeGeneration;[\s\S]*cleanupSdk\("progress listener"/);
   assert.match(destroy,/cleanupSdk\("arrival listener"/);
   assert.match(destroy,/cleanupSdk\("fuel markers"/);
+ assert.match(destroy,/if \(activityFinishing\) RouteRecoveryStore\.clear\(host\);/);
   assert.match(destroy,/if \(activityFinishing && navigator != null\) \{\s*cleanupSdk\("stop guidance", navigator::stopGuidance\);\s*cleanupSdk\("clear destinations", navigator::clearDestinations\);/);
   assert.match(destroy,/cleanupSdk\("navigation view", map::onDestroy\);\s*map = null;\s*navigator = null;/);
   assert.match(google,/private void cleanupSdk\(String operation, Runnable action\) \{\s*try \{ action.run\(\); \}\s*catch \(RuntimeException unavailable\)/);
@@ -1741,4 +1742,46 @@ test('HCI import is explicit, bounded and local-only',()=>{
  assert.match(parser,/link!=1002/);
  assert.match(parser,/Kanal bestätigt/);
  assert.doesNotMatch(ui+parser,/HttpURLConnection|takePersistableUriPermission|FileOutputStream|BluetoothSocket/);
+});
+
+
+test('crash recovery is destination-only and never triggers paid routing',()=>{
+ const cockpit=java('IntegratedNavigationActivity'), store=java('RouteRecoveryStore');
+ const offer=cockpit.slice(cockpit.indexOf('private void showRecoveryOffer()'),cockpit.indexOf('private void resolveAndStartRoute()'));
+ assert.match(offer,/applyDestinationSuggestion\(entry.label,entry.target\)/);
+ assert.match(offer,/dismissRecoveryOffer\(\)/);
+ assert.doesNotMatch(offer,/resolveAndStartRoute\(|startConfirmedRoute\(|startActivity\(|setDestination\(|startGuidance\(/);
+ assert.match(store,/Context.MODE_PRIVATE/);
+ assert.match(store,/getHistoricalProcessExitReasons\(c.getPackageName\(\),pid,4\)/);
+ assert.match(store,/REASON_CRASH_NATIVE/);
+ assert.match(store,/RouteRecoveryRules.eligible\(/);
+ assert.doesNotMatch(store,/HttpURLConnection|startService\(|startActivity\(|setDestination\(|startGuidance\(/);
+ const trace=java('SdkEventTrace');
+ assert.match(trace,/CAPACITY=24/);
+ assert.match(trace,/enum Event/);
+ assert.doesNotMatch(trace,/HttpURLConnection|FileOutputStream|Throwable/);
+});
+
+test('radio import keeps direct local entry and only filtered in-memory results',()=>{
+ const ui=java('RadioCaptureImport');
+ assert.match(ui,/if\(which==0\)pick\(\)/);
+ assert.match(ui,/lastReport=result/);
+ assert.match(ui,/lastReport=null/);
+ assert.match(ui,/Intent.EXTRA_LOCAL_ONLY,true/);
+ assert.doesNotMatch(ui,/takePersistableUriPermission|FileOutputStream|HttpURLConnection/);
+});
+
+
+test('direct bugreport share accepts single ZIP and requires explicit local processing',()=>{
+ const share=java('RadioCaptureShareActivity'), manifest=read('app/src/main/AndroidManifest.xml');
+ const receiver=manifest.slice(manifest.indexOf('android:name=".RadioCaptureShareActivity"'),manifest.indexOf('<!-- Expose only an APK'));
+ assert.match(receiver,/android:exported="true"/);
+ assert.match(receiver,/android.intent.action.SEND"/);
+ assert.match(receiver,/application\/zip/);
+ assert.doesNotMatch(receiver,/SEND_MULTIPLE|\*\/\*/);
+ assert.match(share,/Intent.ACTION_SEND.equals/);
+ assert.match(share,/FLAG_GRANT_READ_URI_PERMISSION/);
+ assert.match(share,/"content".equals\(uri.getScheme\(\)\)/);
+ assert.match(share,/confirm.setOnClickListener\(v->importer.importDocument\(uri\)\)/);
+ assert.doesNotMatch(share,/setResult\(|startActivity\(|HttpURLConnection|FileOutputStream|startConfirmedRoute|takePersistableUriPermission/);
 });

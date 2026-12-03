@@ -66,6 +66,18 @@
         <activity android:name=".FuelActivity" android:exported="false" />
         <activity android:name=".FuelRouteFavoritesActivity" android:exported="false" />
         <activity android:name=".UpdateActivity" android:exported="false" />
+        <!-- Explicit Android share receiver, ZIP only; never launches navigation. -->
+        <activity android:name=".RadioCaptureShareActivity"
+            android:label="FahrCockpit Diagnose"
+            android:exported="true"
+            android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+            </intent-filter>
+        </activity>
         <!-- Expose only an APK in the private updates/ cache to the system installer. -->
         <provider
             android:name="androidx.core.content.FileProvider"

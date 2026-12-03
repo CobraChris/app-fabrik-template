@@ -48,3 +48,12 @@ restart, stale checkpoint, cancellation, quota, and privacy before release.
 
 No changes to production code, package version, permissions, signing,
 billing or published v47 in this PR.
+
+## Next stabilization candidate (not released)
+
+- Recovery: one private destination checkpoint after successful SDK start, expires after 12h for offering, only latest matching fatal Android process exit. Explicit accept fills destination form; only the existing Route berechnen action can request navigation. Cancel/arrival/replacement/finish clear checkpoint; no background launch, no automatic retry. Android exit history may be absent; no offer in that case. Real process death/rotation and Samsung UI remain NOT RUN.
+- SDK trace: last 24 fixed enum boundary events with relative process times, included in filtered crash diagnostics. Correlation is not causal proof. No route details or exception messages.
+- Radio diagnosis: direct import first, separate short preparation instructions and last filtered report available in memory until activity destruction. No HCI privilege bypass, file path assumption or new permissions. Samsung full export remains NOT RUN.
+- Release checklist: exact candidate standard and Google-only unit tests/lint/build; review changed permissions/network/billing/signing and no feature regressions; previous signed cert continuity; explicit protected release approval; record real SDK/device evidence separately. No stable claim until actual 120-minute run, no automatic route retry. A signed beta may be approved only with unverified runtime limitations stated.
+
+- Direct share: new isolated exported ZIP-only ACTION_SEND activity, temporary read grant and content URI required, explicit local processing tap. No navigation launch, activity result data, persistent grant, broad storage permission or outbound sharing. Actual Samsung share MIME and grant behavior NOT RUN; document picker remains available. Review exported receiver and malformed intent handling before any signed release.

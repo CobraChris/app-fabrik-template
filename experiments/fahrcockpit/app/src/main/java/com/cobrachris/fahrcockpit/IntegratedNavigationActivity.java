@@ -65,6 +65,8 @@ public final class IntegratedNavigationActivity extends Activity {
     private static final int MENU_RADIO_KEYS = 5110;
     private static final int MENU_RADIO_CAPTURE = 5111;
     private RadioCaptureImport radioCapture;
+    private RouteRecoveryStore.Entry recoveryEntry;
+    private Button recoveryButton;
     private RadioKeyBridge radioKeys;
     private static final String STATE_TARGET = "target";
     private static final String STATE_SELECTED_DISPLAY = "selected_display";
@@ -185,6 +187,7 @@ public final class IntegratedNavigationActivity extends Activity {
             selectedTarget = RouteTargetRules.clean(
                 savedInstanceState.getString(STATE_SELECTED_TARGET));
         }
+        recoveryEntry = RouteRecoveryStore.afterCrash(this);
         engine = loadEngine();
         fuelQuickSearch = new FuelQuickSearch(this);
         autoFuelRefreshController =
@@ -269,6 +272,7 @@ public final class IntegratedNavigationActivity extends Activity {
                         runOnUiThread(() -> {
                             boolean wasActive = navigationGuidanceActive;
                             navigationGuidanceActive = active;
+                            if (active) hideRecoveryOffer();
                             CrashDiagnostics.observeNavigation(cockpitResumed && active);
                             if (!active) hideCompactEta();
                             if (active && !wasActive)
@@ -635,6 +639,7 @@ public final class IntegratedNavigationActivity extends Activity {
         routePanel.addView(stopButton);
         stopButton.setEnabled(engine != null && engine.configured());
         stopButton.setOnClickListener(v -> {
+            dismissRecoveryOffer();
             cancelPendingRouteResolution();
             if (engine == null) return;
             engine.stopGuidanceAndClearRoute();
@@ -744,6 +749,10 @@ public final class IntegratedNavigationActivity extends Activity {
             panel.addView(fallback); // Legacy external Samsung split only.
         }
         Ui.gap(this, panel, 7);
+        recoveryButton = cockpitButton("Letztes Ziel nach Absturz", false);
+        recoveryButton.setVisibility(recoveryEntry == null || navigationGuidanceActive ? View.GONE : View.VISIBLE);
+        recoveryButton.setOnClickListener(v -> showRecoveryOffer());
+        panel.addView(recoveryButton);
         toggleRoutes = cockpitButton("Ziel / Route", true);
         toggleRoutes.setContentDescription("Zielmenü öffnen und Route berechnen");
         panel.addView(toggleRoutes,
@@ -1542,6 +1551,34 @@ public final class IntegratedNavigationActivity extends Activity {
         pendingRouteTarget = null;
     }
 
+    private void hideRecoveryOffer() {
+        recoveryEntry = null;
+        if (recoveryButton != null) recoveryButton.setVisibility(View.GONE);
+    }
+
+    private void dismissRecoveryOffer() {
+        if (recoveryEntry != null) RouteRecoveryStore.clear(this);
+        hideRecoveryOffer();
+    }
+
+    private void showRecoveryOffer() {
+        final RouteRecoveryStore.Entry entry = recoveryEntry;
+        if (entry == null || navigationGuidanceActive) return;
+        new AlertDialog.Builder(this).setTitle("Letztes Ziel nach Absturz")
+            .setMessage(entry.label + "\n\nNur Ziel übernehmen. Navigation startet erst nach „Route berechnen“. Eine neue Routenanfrage kann Kontingent verbrauchen.")
+            .setPositiveButton("Ziel übernehmen", (dialog,which) -> {
+                if (recoveryEntry != entry || navigationGuidanceActive) return;
+                applyDestinationSuggestion(entry.label,entry.target);
+                dismissRecoveryOffer();
+                routePanel.setVisibility(View.VISIBLE);
+                toggleRoutes.setText("Zielmenü schließen");
+                toggleRoutes.setContentDescription("Zielmenü schließen");
+                if (controlsScroll != null) controlsScroll.post(() -> controlsScroll.smoothScrollTo(0,routePanel.getTop()));
+            })
+            .setNegativeButton("Verwerfen",(dialog,which)->dismissRecoveryOffer())
+            .setNeutralButton("Später",null).show();
+    }
+
     private void resolveAndStartRoute() {
         if (engine == null || !engine.ready()) {
             showStatus(isOsmPreview()
@@ -1558,6 +1595,7 @@ public final class IntegratedNavigationActivity extends Activity {
         }
         if (target.equals(pendingRouteTarget)) return;
         final int requestGeneration = ++routeResolveGeneration;
+        dismissRecoveryOffer();
         pendingRouteTarget = target;
         chosenTarget = display;
         showStatus(isOsmPreview()
