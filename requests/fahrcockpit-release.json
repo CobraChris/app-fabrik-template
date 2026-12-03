@@ -1,8 +1,8 @@
 {
   "schema": 2,
   "intent": "fahrcockpit-signed-beta",
-  "request_id": "2026-12-02-fahrcockpit-v47-navsdk-810",
-  "source_sha": "ca3a43b56af94ec8ba2af80f6c10421cab98e979",
-  "expected_version_code": 47,
+  "request_id": "2026-12-02-fahrcockpit-v48-radio-diagnosis-ux",
+  "source_sha": "1901d0ab9aba03af7d0d0fefe25c2222cdabd53b",
+  "expected_version_code": 48,
   "variant": "google-sdk-only"
 }
