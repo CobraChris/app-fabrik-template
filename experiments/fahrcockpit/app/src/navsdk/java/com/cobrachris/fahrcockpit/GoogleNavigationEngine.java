@@ -97,13 +97,17 @@ public final class GoogleNavigationEngine implements NavigationEngine {
             @Override public void onNavigatorReady(Navigator result) {
                 if (closed || host.isFinishing() || host.isDestroyed()) return;
                 navigator = result;
+                CrashDiagnostics.mark(SdkEventTrace.Event.SDK_READY);
                 // Listen only to the final destination. This is a passive
                 // SDK event; do not stop/restart guidance or issue route calls.
                 if (arrivalListener != null)
                     navigator.removeArrivalListener(arrivalListener);
                 arrivalListener = event -> {
-                    if (!closed && startedRoute && event.isFinalDestination())
+                    if (!closed && startedRoute && event.isFinalDestination()) {
+                        RouteRecoveryStore.clear(host);
+                        CrashDiagnostics.mark(SdkEventTrace.Event.ARRIVAL);
                         status.onFinalDestinationArrived();
+                    }
                 };
                 navigator.addArrivalListener(arrivalListener);
                 // Passive arrival estimates, event-driven: no additional
@@ -192,6 +196,8 @@ public final class GoogleNavigationEngine implements NavigationEngine {
         // This may consume a billable Navigation Request. The caller must
         // be an explicit route-button press or a confirmed fuel destination;
         // NavigationRequestBudget above still enforces the local limit.
+        RouteRecoveryStore.clear(host);
+        CrashDiagnostics.mark(SdkEventTrace.Event.ROUTE_REQUEST);
         final Waypoint waypoint = Waypoint.builder()
             .setLatLng(latitude, longitude)
             .setTitle(title == null ? "FahrCockpit Ziel" : title)
@@ -213,12 +219,16 @@ public final class GoogleNavigationEngine implements NavigationEngine {
                 // Apply the persisted preference on every route, even after
                 // re-routing. Never silently re-enable turn-by-turn speech.
                 applyAudioPreference();
+                CrashDiagnostics.mark(SdkEventTrace.Event.START_GUIDANCE);
                 navigator.startGuidance();
+                RouteRecoveryStore.save(host, latitude, longitude, title);
+                CrashDiagnostics.mark(SdkEventTrace.Event.GUIDANCE_STARTED);
                 startedRoute = true;
                 status.onGuidanceStateChanged(true);
                 notifyRemainingProgress();
                 status.onStatus("Echte Google-Abbiegenavigation in FahrCockpit aktiv.");
             } else {
+                CrashDiagnostics.mark(SdkEventTrace.Event.ROUTE_RESULT_FAILURE);
                 startedRoute = navigator.isGuidanceRunning();
                 status.onGuidanceStateChanged(startedRoute);
                 if (result == Navigator.RouteStatus.QUOTA_CHECK_FAILED) {
@@ -236,6 +246,7 @@ public final class GoogleNavigationEngine implements NavigationEngine {
             }
             }));
         } catch (RuntimeException routeFailure) {
+            CrashDiagnostics.mark(SdkEventTrace.Event.ROUTE_EXCEPTION);
             calculating = false;
             status.onGoogleFailure(
                 NavigationProviderPolicy.Failure.GOOGLE_SERVICE_UNAVAILABLE);
@@ -244,6 +255,7 @@ public final class GoogleNavigationEngine implements NavigationEngine {
 
     private void notifyRemainingProgress() {
         if (closed || !startedRoute || navigator == null) return;
+        CrashDiagnostics.mark(SdkEventTrace.Event.PROGRESS);
         TimeAndDistance estimate;
         try { estimate = navigator.getCurrentTimeAndDistance(); }
         catch (RuntimeException unavailable) {
@@ -308,6 +320,8 @@ public final class GoogleNavigationEngine implements NavigationEngine {
     }
 
     @Override public void stopGuidanceAndClearRoute() {
+        RouteRecoveryStore.clear(host);
+        CrashDiagnostics.mark(SdkEventTrace.Event.STOP_GUIDANCE);
         routeGeneration++; // Ignore the result of a canceled async request.
         calculating = false;
         startedRoute = false;
@@ -320,6 +334,7 @@ public final class GoogleNavigationEngine implements NavigationEngine {
 
     @Override public void onStart() {if (map != null) map.onStart();}
     @Override public void onResume() {
+        CrashDiagnostics.mark(SdkEventTrace.Event.RESUME);
         if (map != null) map.onResume();
         if (navigator != null && !closed) {
             startedRoute = navigator.isGuidanceRunning();
@@ -327,7 +342,7 @@ public final class GoogleNavigationEngine implements NavigationEngine {
             if (startedRoute) notifyRemainingProgress();
         }
     }
-    @Override public void onPause() {if (map != null) map.onPause();}
+    @Override public void onPause() {CrashDiagnostics.mark(SdkEventTrace.Event.PAUSE); if (map != null) map.onPause();}
     @Override public void onStop() {if (map != null) map.onStop();}
     private void cleanupSdk(String operation, Runnable action) {
         try { action.run(); }
@@ -360,6 +375,7 @@ public final class GoogleNavigationEngine implements NavigationEngine {
         // Rotation/recreation must not stop the singleton's existing guidance.
         // On explicit finish, attempt both operations even if either fails.
         if (activityFinishing && navigator != null) {
+            RouteRecoveryStore.clear(host);
             cleanupSdk("stop guidance", navigator::stopGuidance);
             cleanupSdk("clear destinations", navigator::clearDestinations);
         }

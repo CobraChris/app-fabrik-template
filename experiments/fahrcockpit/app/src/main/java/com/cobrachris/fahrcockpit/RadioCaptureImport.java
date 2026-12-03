@@ -16,16 +16,26 @@ final class RadioCaptureImport {
     private final Activity host;
     private Thread worker;
     private boolean closed;
+    private String lastReport;
     RadioCaptureImport(Activity host) {this.host=host;}
     void show() {
+        String[] actions=lastReport==null
+            ? new String[]{"Fehlerbericht importieren","Test vorbereiten / Anleitung"}
+            : new String[]{"Fehlerbericht importieren","Letzte Auswertung kopieren","Test vorbereiten / Anleitung"};
         new AlertDialog.Builder(host).setTitle("Bluetooth-Radiotastendiagnose")
-            .setMessage("Nur im Stand: Radiotasten-Beta deaktivieren. In Android-Entwickleroptionen Bluetooth-HCI-Snoop-Protokoll vollständig aktivieren. Bluetooth aus/an, nur Mercedes verbinden und Spotify starten. Vor/Zurück kurz und jeweils 5 Sekunden halten, dazwischen 3 Sekunden warten. Android-Fehlerbericht (vollständig) erstellen und lokal speichern. Danach HCI-Aufzeichnung wieder ausschalten und Bluetooth aus/an.\n\nZIP oder btsnoop_hci.log hier auswählen. Nur passende Tastenereignisse werden lokal ausgewertet; vollständiger Fehlerbericht bleibt auf dem Gerät. Nicht jeder Samsung-Fehlerbericht enthält einen vollständigen H4-Mitschnitt.")
-            .setPositiveButton("Datei importieren",(d,w)->pick())
-            .setNeutralButton("Entwickleroptionen",(d,w)->{
+            .setItems(actions,(dialog,which)->{
+                if(which==0)pick();
+                else if(lastReport!=null&&which==1)showReport(lastReport);
+                else instructions();
+            }).setNegativeButton("Schließen",null).show();
+    }
+    private void instructions() {
+        new AlertDialog.Builder(host).setTitle("Einmalig im Stand vorbereiten")
+            .setMessage("1. Radiotasten-Beta ausschalten. In Entwickleroptionen Bluetooth-HCI-Snoop-Protokoll vollständig aktivieren. Bluetooth aus/an.\n\n2. Mercedes verbinden, Spotify starten. Vor / Zurück je kurz und 5 Sekunden drücken; jeweils 3 Sekunden Pause.\n\n3. In Entwickleroptionen vollständigen Fehlerbericht erstellen. Lokal speichern, HCI-Protokoll wieder ausschalten, Bluetooth aus/an.\n\n4. Hier Fehlerbericht importieren. Im Android-Dateidialog zuletzt gespeicherte ZIP oder btsnoop_hci.log auswählen. Nur gefilterte Ereignisse kopieren, nie den vollständigen Bericht teilen. Nicht jedes Samsung-Gerät exportiert H4-Logs.")
+            .setPositiveButton("Entwickleroptionen",(d,w)->{
                 try {host.startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));}
                 catch(RuntimeException ignored){Toast.makeText(host,"Entwickleroptionen in Einstellungen öffnen.",Toast.LENGTH_LONG).show();}
-            })
-            .setNegativeButton("Schließen",null).show();
+            }).setNegativeButton("Datei importieren",(d,w)->pick()).setNeutralButton("Schließen",null).show();
     }
     private void pick() {
         try {
@@ -55,14 +65,19 @@ final class RadioCaptureImport {
             host.runOnUiThread(()->{
                 worker=null;
                 if(closed||host.isFinishing()||host.isDestroyed())return;
-                new AlertDialog.Builder(host).setTitle("Gefilterte Radiotasten-Diagnose")
-                    .setMessage(result).setPositiveButton("Diagnose kopieren",(d,w)->{
-                        ClipboardManager c=host.getSystemService(ClipboardManager.class);
-                        if(c!=null)c.setPrimaryClip(ClipData.newPlainText("Radiotasten",result));
-                    }).setNegativeButton("Schließen",null).show();
+                lastReport=result;
+                showReport(result);
             });
         },"fahrcockpit-hci-import");
         worker.start();
     }
-    void close(){closed=true;if(worker!=null)worker.interrupt();}
+    private void showReport(String report){
+        if(closed||host.isFinishing()||host.isDestroyed())return;
+        new AlertDialog.Builder(host).setTitle("Gefilterte Radiotasten-Diagnose")
+            .setMessage(report).setPositiveButton("Diagnose kopieren",(d,w)->{
+                ClipboardManager c=host.getSystemService(ClipboardManager.class);
+                if(c!=null)c.setPrimaryClip(ClipData.newPlainText("Radiotasten",report));
+            }).setNegativeButton("Schließen",null).show();
+    }
+    void close(){closed=true;lastReport=null;if(worker!=null)worker.interrupt();}
 }

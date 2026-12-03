@@ -21,11 +21,16 @@ final class CrashDiagnostics {
     private static final String FILE = "last-java-crash.txt";
     private static final AtomicBoolean recording = new AtomicBoolean();
     private static final NavigationSoak SOAK = new NavigationSoak();
+    private static final SdkEventTrace TRACE = new SdkEventTrace();
     private static final long PROCESS_START = android.os.SystemClock.elapsedRealtime();
     private CrashDiagnostics() {}
 
     static void observeNavigation(boolean foregroundGuidance) {
         SOAK.observe(foregroundGuidance, android.os.SystemClock.elapsedRealtime());
+    }
+
+    static void mark(SdkEventTrace.Event event) {
+        TRACE.mark(event, Math.max(0L, android.os.SystemClock.elapsedRealtime()-PROCESS_START));
     }
 
     private static String timing() {
@@ -50,7 +55,7 @@ final class CrashDiagnostics {
                     try {
                         out = file.startWrite();
                         String record = "Version " + BuildConfig.VERSION_CODE + "\n"
-                            + new Date() + "\n" + timing() + CrashSummary.format(failure);
+                            + new Date() + "\n" + timing() + TRACE.report() + CrashSummary.format(failure);
                         out.write(record.getBytes(StandardCharsets.UTF_8));
                         file.finishWrite(out);
                     } catch (Exception unavailable) {
@@ -100,7 +105,7 @@ final class CrashDiagnostics {
             out.append("Android-Beendigungsdaten nicht verfügbar.\n");
         }
         out.append("\nLaufzeitindikator (aktueller Prozess; kein ANR-Nachweis):\n")
-            .append(timing());
+            .append(timing()).append(TRACE.report());
         out.append("\nLetzter lokaler Java-Absturz (ab v42):\n");
         try {
             AtomicFile file = new AtomicFile(new File(app.getFilesDir(), FILE));
