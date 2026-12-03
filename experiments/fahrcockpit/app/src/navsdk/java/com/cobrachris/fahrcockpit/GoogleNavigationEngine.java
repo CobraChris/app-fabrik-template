@@ -374,8 +374,9 @@ public final class GoogleNavigationEngine implements NavigationEngine {
         priceMarkers = null;
         // Rotation/recreation must not stop the singleton's existing guidance.
         // On explicit finish, attempt both operations even if either fails.
+        // Clear recovery on explicit finish even if the SDK is unavailable.
+        if (activityFinishing) RouteRecoveryStore.clear(host);
         if (activityFinishing && navigator != null) {
-            RouteRecoveryStore.clear(host);
             cleanupSdk("stop guidance", navigator::stopGuidance);
             cleanupSdk("clear destinations", navigator::clearDestinations);
         }

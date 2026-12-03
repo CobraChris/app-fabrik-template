@@ -1683,6 +1683,7 @@ test('SDK teardown invalidates late callbacks before independent cleanup',()=>{
   assert.match(destroy,/if \(closed\) return;[\s\S]*closed = true;[\s\S]*\+\+fuelMarkerGeneration;[\s\S]*\+\+routeGeneration;[\s\S]*cleanupSdk\("progress listener"/);
   assert.match(destroy,/cleanupSdk\("arrival listener"/);
   assert.match(destroy,/cleanupSdk\("fuel markers"/);
+ assert.match(destroy,/if \(activityFinishing\) RouteRecoveryStore\.clear\(host\);/);
   assert.match(destroy,/if \(activityFinishing && navigator != null\) \{\s*cleanupSdk\("stop guidance", navigator::stopGuidance\);\s*cleanupSdk\("clear destinations", navigator::clearDestinations\);/);
   assert.match(destroy,/cleanupSdk\("navigation view", map::onDestroy\);\s*map = null;\s*navigator = null;/);
   assert.match(google,/private void cleanupSdk\(String operation, Runnable action\) \{\s*try \{ action.run\(\); \}\s*catch \(RuntimeException unavailable\)/);
