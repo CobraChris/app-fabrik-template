@@ -61,3 +61,5 @@ billing or published v47 in this PR.
 ## Combined v48 candidate
 
 The persistent filtered diagnosis screen from PR #158 supersedes the simpler ZIP-only activity; one share receiver only. No raw file retention, explicit confirmation and URI grant verification, private filtered result with delete action. Recovery and SDK trace from PR #161 retained. Emulator boot previously failed before application assertions (run 46985117169); combined candidate must be checked again. Runtime SDK route soak remains NOT RUN. No published release or signing request.
+
+Emulator run 47084840904 built both APKs but did not execute assertions: AVD `radio-ci` not found. Configure explicit shared AVD/user directory and validate discovery before launch; all existing smoke assertions remain mandatory. No production code change.
