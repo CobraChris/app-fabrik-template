@@ -2,7 +2,7 @@ name: FahrCockpit – optionale Google Navigation SDK Kompilierung (OHNE Billing
 
 on:
   push:
-    branches: [feature/fahrcockpit-v20-integrated-navigation-gated, feature/fahrcockpit-blitzer-bridge, feature/fahrcockpit-v21-google-first-fallback, fix/fahrcockpit-v22-keyboard-insets-layout, feature/fahrcockpit-v23-destinations-places-ui, feature/fahrcockpit-v24-compact-navigation-ui]
+    branches: [feature/fahrcockpit-v20-integrated-navigation-gated, feature/fahrcockpit-blitzer-bridge, feature/fahrcockpit-v21-google-first-fallback, fix/fahrcockpit-v22-keyboard-insets-layout, feature/fahrcockpit-v23-destinations-places-ui, feature/fahrcockpit-v24-compact-navigation-ui, feature/fahrcockpit-v25-saphe-notification-probe, feature/fahrcockpit-v28-tankerkoenig-map-prices, fix/fahrcockpit-v29-fuel-location-fallback, feature/fahrcockpit-v31-saphe-diagnostics-quiet-navigation, feature/fahrcockpit-v32-safety-event-banner, feature/fahrcockpit-v33-safety-speed, feature/fahrcockpit-v34-one-speedometer-no-billing-dialog, feature/fahrcockpit-v35-complete-cockpit-ux, feature/fahrcockpit-v36-tankerkoenig-rate-guard, feature/fahrcockpit-v37-parking-large-saphe-alert, feature/fahrcockpit-v38-landscape-compact-google-eta, feature/fahrcockpit-v39-fuel-nearby-current-gps, feature/fahrcockpit-v40-route-favorites, feature/fahrcockpit-v41-compact-saphe-status, fix/fahrcockpit-v42-driving-stability, feature/fahrcockpit-v43-collapsible-cockpit, fix/fahrcockpit-v44-sdk-lifecycle, fix/fahrcockpit-v45-navsdk-791, feature/fahrcockpit-v46-radio-keys, fix/fahrcockpit-v47-navsdk-810, feature/fahrcockpit-radio-hci-import, test/fahrcockpit-offline-driving-replay, fix/fahrcockpit-stability-recovery-diagnostics, fix/fahrcockpit-v48-radio-diagnosis-ux]
     paths:
       - 'experiments/fahrcockpit/**'
       - 'tests/fahrcockpit-contract.test.mjs'
@@ -27,17 +27,18 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
-          gradle-version: '8.11.1'
+          gradle-version: '9.4.1'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
       - name: FahrCockpit Vertrags- und Sicherheitsregressionen
         run: node --test tests/fahrcockpit-contract.test.mjs
-      - name: Android API 36 fuer NavSDK bereitstellen
+      - name: Android API 37 fuer NavSDK bereitstellen
         shell: bash
         run: |
           set -euo pipefail
-          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36"
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --channel=3 "platforms;android-37.0"
+          test -s "${ANDROID_HOME}/platforms/android-37.0/android.jar"
       - name: Bestehendes v19-Releasezertifikat fuer Android-API-Key ermitteln
         shell: bash
         env:
@@ -103,7 +104,7 @@ jobs:
           p='experiments/fahrcockpit/app/build/outputs/apk/release/output-metadata.json'
           with open(p,encoding='utf-8') as f: meta=json.load(f)
           assert meta['applicationId']=='com.cobrachris.fahrcockpit'
-          assert meta['elements'][0]['versionCode']==24
+          assert meta['elements'][0]['versionCode']==48
           assert meta['elements'][0]['outputFile']=='app-release-unsigned.apk'
-          print('Verified: Google-only v24 development package, unsigned, no API key.')
+          print('Verified: Google-only v48 Android 17, SDK 8.1.0, unsigned, no API key.')
           PY

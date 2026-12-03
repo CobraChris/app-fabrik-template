@@ -61,6 +61,17 @@ final class SpotifyMedia {
     }
 
     static State read(Context context) {
+        try {
+            return readSession(context);
+        } catch (RuntimeException unavailable) {
+            // Media session may disappear between enumeration and metadata read.
+            // Fail only this panel, not the active navigation.
+            return new State("Spotify vorübergehend nicht verfügbar", false,
+                false, false, false, false, -1L, -1L);
+        }
+    }
+
+    private static State readSession(Context context) {
         MediaController controller = spotify(context);
         if (controller == null) {
             // Distinguish a missing Android grant from a granted but inactive
@@ -89,6 +100,22 @@ final class SpotifyMedia {
             (actions & PlaybackState.ACTION_SKIP_TO_PREVIOUS) != 0,
             (actions & PlaybackState.ACTION_SKIP_TO_NEXT) != 0,
             position, duration);
+    }
+
+    /** Explicit transport requests from the opt-in radio bridge; never toggle on an explicit pause. */
+    static boolean radioTransport(Context context, long action) {
+        try {
+            MediaController c = spotify(context);
+            if (c == null) return false;
+            PlaybackState p = c.getPlaybackState();
+            if (p == null || (p.getActions() & action) == 0L) return false;
+            MediaController.TransportControls controls = c.getTransportControls();
+            if (action == PlaybackState.ACTION_PLAY) controls.play();
+            else if (action == PlaybackState.ACTION_PAUSE) controls.pause();
+            else if (action == PlaybackState.ACTION_STOP) controls.stop();
+            else return false;
+            return true;
+        } catch (RuntimeException unavailable) { return false; }
     }
 
     /** User-triggered seek; requires Spotify to advertise SEEK_TO and duration. */

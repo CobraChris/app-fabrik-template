@@ -6,6 +6,7 @@ import android.content.Context;
 final class CockpitPanePreferences {
     private static final String PREFS = "fahrcockpit_cockpit_layout_v1";
     private static final String KEY_SPOTIFY_LEFT = "spotify_left";
+    private static final String KEY_COLLAPSED = "collapsed_landscape";
 
     private CockpitPanePreferences() {}
 
@@ -17,6 +18,16 @@ final class CockpitPanePreferences {
     static boolean saveSpotifyLeft(Context context, boolean left) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_SPOTIFY_LEFT, left).commit();
+    }
+
+    static boolean collapsed(Context context) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_COLLAPSED, false);
+    }
+
+    static boolean saveCollapsed(Context context, boolean collapsed) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_COLLAPSED, collapsed).commit();
     }
 
     static String toggleLabel(boolean spotifyLeft, boolean landscape) {

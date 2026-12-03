@@ -16,8 +16,27 @@ permissions:
 
 jobs:
   android:
-    # Reuse the existing read-only factory check. No signing or publishing.
-    uses: ./.github/workflows/reusable-android-check.yml
-    with:
-      project_path: 'experiments/fahrcockpit'
-      module: 'app'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: '9.4.1'
+      - name: Gradle Unit-Tests, Lint und Debug-APK
+        run: gradle --no-daemon -p experiments/fahrcockpit :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+      - name: Debug-APK als CI-Artefakt (nicht fuer Updates)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: android-app-debug-${{ github.run_id }}
+          path: experiments/fahrcockpit/app/build/outputs/apk/debug/*-debug.apk
+          if-no-files-found: error
+          retention-days: 7
