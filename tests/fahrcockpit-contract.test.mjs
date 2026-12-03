@@ -1742,3 +1742,30 @@ test('HCI import is explicit, bounded and local-only',()=>{
  assert.match(parser,/Kanal bestätigt/);
  assert.doesNotMatch(ui+parser,/HttpURLConnection|takePersistableUriPermission|FileOutputStream|BluetoothSocket/);
 });
+
+
+test('crash recovery is destination-only and never triggers paid routing',()=>{
+ const cockpit=java('IntegratedNavigationActivity'), store=java('RouteRecoveryStore');
+ const offer=cockpit.slice(cockpit.indexOf('private void showRecoveryOffer()'),cockpit.indexOf('private void resolveAndStartRoute()'));
+ assert.match(offer,/applyDestinationSuggestion\(entry.label,entry.target\)/);
+ assert.match(offer,/dismissRecoveryOffer\(\)/);
+ assert.doesNotMatch(offer,/resolveAndStartRoute\(|startConfirmedRoute\(|startActivity\(|setDestination\(|startGuidance\(/);
+ assert.match(store,/Context.MODE_PRIVATE/);
+ assert.match(store,/getHistoricalProcessExitReasons\(c.getPackageName\(\),pid,4\)/);
+ assert.match(store,/REASON_CRASH_NATIVE/);
+ assert.match(store,/RouteRecoveryRules.eligible\(/);
+ assert.doesNotMatch(store,/HttpURLConnection|startService\(|startActivity\(|setDestination\(|startGuidance\(/);
+ const trace=java('SdkEventTrace');
+ assert.match(trace,/CAPACITY=24/);
+ assert.match(trace,/enum Event/);
+ assert.doesNotMatch(trace,/HttpURLConnection|FileOutputStream|Throwable/);
+});
+
+test('radio import keeps direct local entry and only filtered in-memory results',()=>{
+ const ui=java('RadioCaptureImport');
+ assert.match(ui,/if\(which==0\)pick\(\)/);
+ assert.match(ui,/lastReport=result/);
+ assert.match(ui,/lastReport=null/);
+ assert.match(ui,/Intent.EXTRA_LOCAL_ONLY,true/);
+ assert.doesNotMatch(ui,/takePersistableUriPermission|FileOutputStream|HttpURLConnection/);
+});
