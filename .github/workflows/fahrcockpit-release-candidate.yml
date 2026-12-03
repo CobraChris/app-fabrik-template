@@ -52,7 +52,7 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
-          gradle-version: ${{ needs.validate.outputs.version_code == '47' && '9.4.1' || ((needs.validate.outputs.version_code == '45' || needs.validate.outputs.version_code == '46') && '8.13' || '8.11.1') }}
+          gradle-version: ${{ (needs.validate.outputs.version_code == '47' || needs.validate.outputs.version_code == '48') && '9.4.1' || ((needs.validate.outputs.version_code == '45' || needs.validate.outputs.version_code == '46') && '8.13' || '8.11.1') }}
       - name: Build and test exact approved feature variant without secrets
         env:
           VARIANT: ${{ needs.validate.outputs.variant }}
@@ -68,7 +68,7 @@ jobs:
               :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
           elif [ "$VARIANT" = 'google-sdk-only' ]; then
             # SDK 8.1.0 uses API 37; older pinned candidates use API 36.
-            if [ "$CODE" = 47 ]; then
+            if [ "$CODE" = 47 ] || [ "$CODE" = 48 ]; then
               "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --channel=3 "platforms;android-37.0"
               test -s "$ANDROID_HOME/platforms/android-37.0/android.jar"
             else
