@@ -1,0 +1,50 @@
+# FahrCockpit stability acceptance: independent test levels
+
+Baseline: signed v47, Navigation SDK 8.1.0, Android target API 37. The
+previous v44/v46 fatal internal SDK UnsupportedOperationException is not
+proven fixed merely by compilation or an accelerated JVM test.
+
+## Automated, no billing / no secrets
+
+DrivingReplayTest uses real production rule classes and 7,200 virtual
+seconds, 720 synthetic GPS samples, 1,440 Saphe evidence samples, 7,200
+Spotify seek/progress samples and 120 radio-button cycles. Separate tests
+cover 120 foreground interruptions, lost button releases, diagnostic
+redaction and provider/request-budget policies. It runs under existing
+Gradle testDebugUnitTest in both standard and Google-only CI. No route,
+GPS hardware, Spotify app, Saphe app, Android emulator, actual navigation
+rendering, process death or Google SDK callbacks are exercised by this test.
+
+## Real SDK runtime gate: NOT RUN
+
+Google Simulator.simulateLocationsAlongExistingRoute requires a calculated
+Navigator route; simulateLocationsAlongNewRoute calculates one. A true
+SDK-guided runtime soak therefore needs a valid provisioned restricted
+key, terms/permissions, a compatible Android device, and a route within
+the existing approved cost/quota policy. Do not copy the user's local
+key to GitHub or change the request budget, enable paid services, or make
+repeated paid route requests for QA without separate approval.
+Source: https://developers.google.com/maps/documentation/navigation/android-sdk/reference/com/google/android/libraries/navigation/Simulator
+
+Acceptance: at least 120 real minutes of uninterrupted foreground active
+guidance, no fatal Java/native crash or ANR, responsive map and guidance,
+correct media and Saphe behavior. The v47 diagnostic duration is evidence
+of reported active state only, not proof of responsiveness. Normal user
+journeys can supply this evidence; no dedicated test drive is required.
+Keep real Samsung HCI import separate: successful synthetic H4 parsing
+does not establish that the OEM provides an accessible full HCI report.
+
+## Recovery assessment
+
+Current Android Activity state saves destination fields for recreation.
+An uncaught SDK exception kills the process; this is not reliable crash
+recovery. Never swallow a fatal exception or continue on the damaged
+process. Candidate design (not implemented): offer explicit resume after
+restart using a minimal local pending-route checkpoint with expiration,
+clear on arrival/cancel, distinguish crash from normal exit, no background
+launch, no automatic new billable route. User must be able to decline;
+consider safe stop and external Maps as an independent fallback. Validate
+restart, stale checkpoint, cancellation, quota, and privacy before release.
+
+No changes to production code, package version, permissions, signing,
+billing or published v47 in this PR.
